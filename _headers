@@ -1,0 +1,24 @@
+/*
+  # Clickjacking: the app holds a logged-in paid session, so never frame it.
+  X-Frame-Options: SAMEORIGIN
+  # Stop browsers guessing a type and running a download as script.
+  X-Content-Type-Options: nosniff
+  # Don't leak the user's page path to the CDNs or to outbound links.
+  Referrer-Policy: strict-origin-when-cross-origin
+  # Nothing here needs these devices.
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  # HTTPS only, for a year, including subdomains.
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin
+  X-DNS-Prefetch-Control: off
+
+  # --- Content Security Policy -------------------------------------------
+  # REPORT-ONLY to begin with: it logs violations to the browser console and
+  # breaks nothing. Watch the console on a full run (build a plan, export to
+  # Word, export to Excel, pay) and when it stays quiet, rename the header to
+  # Content-Security-Policy to start enforcing it.
+  #
+  # 'unsafe-eval' is required because Babel compiles the JSX in the browser.
+  # 'unsafe-inline' is required because the app and the gtag snippet are inline.
+  # Both disappear if the app ever moves to a build step.
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.googletagmanager.com https://www.google-analytics.com https://www.google.com https://*.g.doubleclick.net; font-src 'self' data:; connect-src 'self' https://esm.sh https://cdn.jsdelivr.net https://unpkg.com https://formspree.io https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src https://www.googletagmanager.com https://td.doubleclick.net; form-action 'self' https://buy.stripe.com https://formspree.io; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; upgrade-insecure-requests

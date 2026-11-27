@@ -184,6 +184,97 @@ function oneOffSeries(v){
 }
 function seriesTotal(a){ return (a||[]).reduce(function(x,y){return x+(y||0);},0); }
 
+// Extra sales from the Step 4 goals, month by month. One function, used by the
+// forecast AND by the read-out in Step 5, so what the screen shows and what the
+// cashflow uses cannot drift apart.
+//
+// Each goal carries its own start month and build length, stored as
+// "gi:units:start:build". A goal that does not happen until month 7 cannot sell
+// from month 1, and - exactly like the goal COSTS, which have carried a start
+// month all along - it then delivers only part of its annual units inside the
+// forecast year. Lines written before this (two parts, "gi:units") read as
+// start 1, build 1, which is the even spread they have always produced.
+function goalSalesRows(f){
+  var out=[];
+  String((f&&f.goalSalesLines)||"").split("|").filter(Boolean).forEach(function(part){
+    var b=part.split(":");
+    var gi=parseInt(b[0],10);
+    var u=parseFloat(String(b[1]||"").replace(/,/g,""));
+    if(isNaN(gi)||isNaN(u)||!u)return;
+    var st=parseInt(b[2],10); if(!(st>=1&&st<=12))st=1;
+    var bd=parseInt(b[3],10); if(!(bd>=1&&bd<=12))bd=1;
+    out.push({gi:gi,units:u,start:st,build:bd});
+  });
+  return out;
+}
+// One goal's contribution to month i (0-based): nothing before it starts, then
+// climbing to its full monthly rate over the build.
+function goalSalesMonthFor(row,i){
+  var m=i+1;
+  if(m<row.start)return 0;
+  return (row.units/12)*Math.min(1,(m-row.start+1)/row.build);
+}
+// Goal-driven costs by category, month by month. Same contract as
+// goalUnitsSeries below: one function serving the forecast AND the Step 5
+// panel, so the figure on screen and the figure in the cashflow cannot
+// disagree. A cost is a step, not a ramp - it starts in its month and runs at
+// full rate from there - so a start month is the only timing it needs, and
+// there is no build length on this side.
+function goalExpRowsOf(f){
+  var out=[];
+  String((f&&f.goalExpLines)||"").split("|").filter(Boolean).forEach(function(part){
+    var b=part.split(":");
+    var id,amt,start;
+    if(b.length>=3){ id=(b[1]||"").trim(); amt=parseFloat(b[2]); start=parseInt(b[3],10); }
+    else { id=(b[0]||"").trim(); amt=parseFloat(b[1]); start=NaN; }   // older two-part rows
+    if(!id||isNaN(amt)||!amt)return;
+    if(!(start>=1&&start<=12))start=1;
+    out.push({id:id,amt:amt,start:start});
+  });
+  return out;
+}
+// The real monthly charge, and the months it runs - not the annual figure
+// divided by twelve. A 12,000 salary starting in month 7 is 1,000 a month for
+// six months, which is what the forecast charges and what the panel must say.
+function goalExpRowMonthly(row){ return (row.amt||0)/12; }
+function goalExpRowMonths(row){ return 12-(row.start||1)+1; }
+function goalExpSeries(f){
+  var out={};
+  if(!f||String(f.goalExpApply||"")!=="1")return out;
+  goalExpRowsOf(f).forEach(function(r){
+    if(!out[r.id])out[r.id]=Array(12).fill(0);
+    var per=goalExpRowMonthly(r);
+    for(var m=r.start;m<=12;m++)out[r.id][m-1]+=per;
+  });
+  // Twelve amounts set by hand replace a category outright, but only while its
+  // checkbox is ticked - the amounts stay in storage so re-ticking restores them.
+  Object.keys(out).forEach(function(id){
+    var ov=f["goalExpM_"+id];
+    if(String(f["goalExpM_"+id+"_monthly"]||"")==="1"&&ov&&String(ov).indexOf("M")>=0){
+      out[id]=parseMonthly(ov,0);
+    }
+  });
+  return out;
+}
+function goalUnitsSeries(f){
+  if(!f||String(f.goalSalesApply||"")!=="1")return Array(12).fill(0);
+  // Twelve amounts set by hand win outright, but only while their checkbox is
+  // ticked - the amounts stay in storage so re-ticking restores them.
+  if(String(f.goalSalesMonthly_monthly||"")==="1"&&f.goalSalesMonthly&&
+     String(f.goalSalesMonthly).indexOf("M")>=0){
+    return parseMonthly(f.goalSalesMonthly,0);
+  }
+  var rows=goalSalesRows(f);
+  if(rows.length){
+    return Array.from({length:12},function(_,i){
+      return rows.reduce(function(a,r){return a+goalSalesMonthFor(r,i);},0);
+    });
+  }
+  // Older plans carry only the annual total, with no per-goal breakdown.
+  var tot=parseFloat(f.goalSalesTotal)||0;
+  return Array(12).fill(tot/12);
+}
+
 function parseGrowth(str){
   if(!str||str.toLowerCase()==="no"||!str.trim())return Array(12).fill(0);
   const s=str.trim();
@@ -197,6 +288,70 @@ function parseGrowth(str){
   }
   const n=parseFloat(cleanNum(s));
   return Array(12).fill(isNaN(n)?0:n);
+}
+
+// Seasonality shapes, as weights against an average month. They are indexed by
+// CALENDAR month (0 = January), not by position in the forecast, because a
+// December peak is a December peak whether the forecast starts in April or in
+// September. "Quiet start" is the exception and is keyed to the forecast's own
+// months, because quiet to begin with means the first months of trading.
+// Southern hemisphere: summer is December to February.
+var SEAS_SHAPES=[
+  {id:"flat",   label:"Flat \u2014 no seasonality",   w:[1,1,1,1,1,1,1,1,1,1,1,1]},
+  {id:"summer", label:"Summer peak (Dec\u2013Feb)",    w:[1.35,1.25,1.10,0.95,0.80,0.70,0.65,0.70,0.85,1.00,1.15,1.50]},
+  {id:"winter", label:"Winter peak (Jun\u2013Aug)",    w:[0.70,0.70,0.85,1.00,1.15,1.35,1.45,1.35,1.15,0.95,0.75,0.60]},
+  {id:"xmas",   label:"Christmas rush, quiet January", w:[0.65,0.85,0.95,0.95,0.95,0.90,0.90,0.95,1.00,1.10,1.40,2.00]},
+  {id:"ramp",   label:"Quiet start, then build",       w:[0.35,0.50,0.65,0.80,0.90,1.00,1.10,1.20,1.30,1.40,1.45,1.50], byPosition:true}
+];
+
+// Spread a yearly total across twelve months on a set of weights, keeping the
+// total intact: a shape changes WHEN the sales happen, not how many there are.
+// Rounds down and then hands the spare units to the months that came closest
+// to rounding up - the largest remainder method. Rounding each month on its
+// own and correcting the drift afterwards looked simpler but could not be
+// made safe: a year of 7 units rounds to 1 in all twelve months, and taking
+// the 5-unit overshoot off the biggest month left it at -4.
+function spreadOnShape(total,weights){
+  var sum=(weights||[]).reduce(function(a,w){return a+(w>0?w:0);},0);
+  var T=Math.round(total||0);
+  if(!sum||T<=0)return Array(12).fill(0);
+  var exact=weights.map(function(w){return T*(w>0?w:0)/sum;});
+  var out=exact.map(function(v){return Math.floor(v);});
+  var left=T-out.reduce(function(a,v){return a+v;},0);
+  var order=exact.map(function(v,i){return {i:i,r:v-Math.floor(v)};})
+    .sort(function(a,b){return (b.r-a.r)||(a.i-b.i);});
+  for(var k=0;k<order.length&&left>0;k++){ out[order[k].i]=out[order[k].i]+1; left--; }
+  return out;
+}
+
+// Rotate a calendar-month shape onto the forecast's own twelve months.
+// startMonth is 1-12; anything else leaves the shape alone, which is the right
+// answer while no cashflow start date has been chosen.
+function shapeForForecast(weights,byPosition,startMonth){
+  if(byPosition||!(startMonth>=1&&startMonth<=12))return (weights||[]).slice();
+  return Array.from({length:12},function(_,m){return weights[(startMonth-1+m)%12];});
+}
+
+// A startup's sales do not compound - they climb to the level the owner expects
+// and then hold there. A compounding growth rate is convex: from 10 units at
+// 15% a month the gain is +1.5 in month 2 and +6.1 in month 12, so the biggest
+// jumps land at the END of the year and the forecast holds sales artificially
+// low through the middle of it. That deepens the cash dip, inflates the funding
+// figure, and gives a lender a curve that never levels off.
+//   full      sales a month once up to speed
+//   months    how many months to get there (1-12)
+//   startPct  month 1 as a share of full
+//   curve     "steady" for a straight climb, "slow" for an S-curve - slow at
+//             first, which is what word of mouth and referrals actually look
+//             like - then flat once full sales are reached.
+function rampSeries(full,months,startPct,curve){
+  var m=Math.max(1,Math.min(12,Math.round(months||6)));
+  var st=Math.max(0,Math.min(1,(startPct===undefined||startPct===null?20:startPct)/100));
+  return Array.from({length:12},function(_,i){
+    var t=(m<=1)?1:Math.min(1,i/(m-1));
+    var e=(curve==="slow")?(t*t*(3-2*t)):t;
+    return Math.round(full*(st+(1-st)*e));
+  });
 }
 
 // Repairs plans saved before the monthly grids seeded themselves. A category
@@ -342,52 +497,18 @@ function calcCashflow(f){
   // Extra sales and costs implied by the Step 4 goals. Opt-in, because a user
   // may already have built the growth into the figures they typed. Spread evenly
   // across the 12 months unless they have entered monthly amounts instead.
-  const goalUnitsTotal=parseFloat(f.goalSalesTotal)||0;
-  const goalUnitsOn=f.goalSalesApply==="1";
-  // The monthly grid is used only when its checkbox is ticked. Testing for the
-  // presence of the data alone meant that unticking hid the grid but the twelve
-  // amounts carried on being applied, while the panel above said "spread
-  // evenly" - the explanation on screen and the arithmetic disagreed. The
-  // amounts are kept in storage either way, so re-ticking restores them.
-  const goalUnitsGridOn=f.goalSalesMonthly_monthly==="1";
-  const goalUnitsArr=(goalUnitsGridOn&&f.goalSalesMonthly&&String(f.goalSalesMonthly).indexOf("M")>=0)?parseMonthly(f.goalSalesMonthly,0):null;
-  function goalUnitsFor(i){
-    if(!goalUnitsOn)return 0;
-    return goalUnitsArr?(goalUnitsArr[i]||0):goalUnitsTotal/12;
-  }
-  // Goal-driven costs are captured per expense category in Step 4, stored as
-  // "xMkt:3000|xTeam:8000", and added to that category spread evenly over the
-  // year. Landing them in the real categories keeps the cashflow readable.
-  const goalExpOn=f.goalExpApply==="1";
-  // Per category, the amount charged in each of the 12 months. Keeping this by
-  // month rather than as an annual total means a salary starting partway
-  // through the year lands only in the months it is actually paid.
-  const goalExpMonthly={};
-  if(goalExpOn&&f.goalExpLines){
-    String(f.goalExpLines).split("|").forEach(function(p){
-      var bits=p.split(":");
-      var id,amt,start;
-      if(bits.length>=3){ id=(bits[1]||"").trim(); amt=parseFloat(bits[2]); start=parseInt(bits[3]); }
-      else { id=(bits[0]||"").trim(); amt=parseFloat(bits[1]); start=NaN; }   // older two-part rows
-      if(!id||isNaN(amt))return;
-      if(isNaN(start)||start<1||start>12)start=1;
-      if(!goalExpMonthly[id])goalExpMonthly[id]=Array(12).fill(0);
-      for(var m=start;m<=12;m++)goalExpMonthly[id][m-1]+=amt/12;
-    });
-  }
+  // Per-goal start months, a hand-set twelve months, or an older plan's annual
+  // total - goalUnitsSeries decides which, in one place, for both the forecast
+  // and the Step 5 read-out.
+  const goalUnitsArrAll=goalUnitsSeries(f);
+  function goalUnitsFor(i){ return goalUnitsArrAll[i]||0; }
+  // Goal-driven costs, landed in the real expense categories so the cashflow
+  // stays readable, with each row starting in its own month. goalExpSeries
+  // decides all of that in one place, shared with the Step 5 panel.
+  const goalExpAll=goalExpSeries(f);
   function goalExpFor(catId,i){
-    var arr0=goalExpMonthly[catId];
-    if(!arr0)return 0;
-    // Monthly override, used only while its checkbox is ticked - see the note
-    // on goalUnitsArr above. Unticking reverts to the even spread without
-    // discarding what was typed.
-    var gridOn=f["goalExpM_"+catId+"_monthly"]==="1";
-    var ov=f["goalExpM_"+catId];
-    if(gridOn&&ov&&String(ov).indexOf("M")>=0){
-      var arr=parseMonthly(ov,0);
-      return arr[i]||0;
-    }
-    return arr0[i]||0;
+    var a=goalExpAll[catId];
+    return a?(a[i]||0):0;
   }
 
   let bal=open;
@@ -935,6 +1056,11 @@ function CfTable({rows}){
           <tr><td style={hdr} colSpan={rows.length+2}>Other Transactions</td></tr>
           {txCats.map(function(cat){if(cat.auto&&!rows.some(function(r){return (r.txDetail&&r.txDetail[cat.id])||0;}))return null;return (<tr key={cat.id}><td style={tdF}>{txLabel(cat,rows[0]&&rows[0].taxWord)}</td>{rows.map(function(r){return <td key={r.month} style={td}>{fmt(r.txDetail&&r.txDetail[cat.id]||0)}</td>;})}<td style={Object.assign({},tot,totB)}>{fmt(txTotals[cat.id])}</td></tr>);})}
           <tr><td style={hdr} colSpan={rows.length+2}>Cashflow</td></tr>
+          <tr>
+            <td style={rows[0].openingBalance<0?hlRF:hlGF}>Opening Balance</td>
+            {rows.map(function(r){return <td key={r.month} style={r.openingBalance<0?hlR:hlG}>{fmt(r.openingBalance)}</td>;})}
+            <td style={Object.assign({},rows[0].openingBalance<0?hlR:hlG,totB)}></td>
+          </tr>
           <tr>
             <td style={totals("netCashflow")<0?hlRF:hlGF}>Net Cashflow</td>
             {rows.map(function(r){return <td key={r.month} style={r.netCashflow<0?hlR:hlG}>{fmt(r.netCashflow)}</td>;})}
@@ -1760,6 +1886,8 @@ export default function App(){
   var msVersionState=useState(0);var msVersion=msVersionState[0];var setMsVersion=msVersionState[1];
   var gsVersionState=useState(0);var gsVersion=gsVersionState[0];var setGsVersion=gsVersionState[1];
   var gsLoadingState=useState(false);var gsLoading=gsLoadingState[0];var setGsLoading=gsLoadingState[1];
+  var gstLoadState=useState(false);var gstLoad=gstLoadState[0];var setGstLoad=gstLoadState[1];
+  var gstNoteState=useState("");var gstNote=gstNoteState[0];var setGstNote=gstNoteState[1];
   var msLoadingState=useState(false);var msLoading=msLoadingState[0];var setMsLoading=msLoadingState[1];
   var tcLoadingState=useState(false);var tcLoading=tcLoadingState[0];var setTcLoading=tcLoadingState[1];
   var tcVersionState=useState(0);var tcVersion=tcVersionState[0];var setTcVersion=tcVersionState[1];
@@ -1960,6 +2088,10 @@ export default function App(){
   // What it takes to get started, and the AI's go at working it out.
   var ncAiLoadState=useState(false);var ncAiLoad=ncAiLoadState[0];var setNcAiLoad=ncAiLoadState[1];
   var ncAiState=useState(null);var ncAi=ncAiState[0];var setNcAi=ncAiState[1];
+  var seasAiLoadState=useState(false);var seasAiLoad=seasAiLoadState[0];var setSeasAiLoad=seasAiLoadState[1];
+  var seasAiState=useState(null);var seasAi=seasAiState[0];var setSeasAi=seasAiState[1];
+  var seasPickState=useState("");var seasPick=seasPickState[0];var setSeasPick=seasPickState[1];
+  var rampVerState=useState(0);var rampVer=rampVerState[0];var setRampVer=rampVerState[1];
   var ncVerState=useState(0);var ncVer=ncVerState[0];var setNcVer=ncVerState[1];
   var apOpenState=useState(false);var apOpen=apOpenState[0];var setApOpen=apOpenState[1];
   var apTotalState=useState("");var apTotal=apTotalState[0];var setApTotal=apTotalState[1];
@@ -2343,6 +2475,40 @@ export default function App(){
     window.scrollTo(0,0);
   }
 
+  // Question-level funnel. step_view only says which of the five steps someone
+  // reached; this says which question they are on, which is the resolution that
+  // matters inside Finances (fourteen questions, and the tax ones are where
+  // people are most likely to stop). Driven off the position state rather than
+  // the Next button, so jumping, going Back and the segmented control all count.
+  // Ids and indexes only - no answers, no figures.
+  var lastQRef=useRef("");
+  useEffect(function(){
+    var qid,qidx,qtotal,where;
+    if(step===4){
+      if(finMode!=="guided")return;          // all-at-once has no questions to walk
+      var ff=finFlow();
+      if(!ff.length)return;
+      qidx=Math.min(finStep,ff.length-1);
+      qid=(ff[qidx]||{}).id; qtotal=ff.length; where="finances";
+    }else{
+      var sf=stepFlow(step);
+      if(!sf.length)return;
+      qidx=Math.min(qStep,sf.length-1);
+      qid=(sf[qidx]||{}).id; qtotal=sf.length; where=STEP_NAMES[step]||("step"+(step+1));
+    }
+    if(!qid)return;
+    var key=where+":"+qid;
+    if(lastQRef.current===key)return;        // re-renders must not re-fire
+    lastQRef.current=key;
+    track("question_view",{
+      step_number:step+1,
+      step_name:where,
+      question_id:qid,
+      question_number:qidx+1,
+      questions_in_step:qtotal
+    });
+  },[step,qStep,finStep,finMode,finDetail]);
+
   // Cross-tab detection. The storage event fires in the OTHER tabs when one
   // writes, and the focus check catches the case where a tab was in the
   // background and missed it.
@@ -2672,6 +2838,104 @@ export default function App(){
       if(data.content)setBkText(data.content.map(function(x){return x.text||"";}).join("").trim());
     }catch(e){ setBkText("Could not get suggestions just now. Please try again."); }
     setBkLoading(false);
+  }
+
+  // When each goal's extra sales start landing, and how long they take to build.
+  // The goal's own wording, its how and its resources are what decide this - a
+  // second hire sells sooner than a second site - so the model is given all
+  // three rather than being asked to guess from the goal's title.
+  async function suggestGoalSalesTiming(){
+    setGstLoad(true);
+    setGstNote("");
+    var m=goalSalesMap();
+    var exp=goalExpMap();
+    function catLabel(id){
+      var c=expCats.filter(function(e){return e.id===id;})[0];
+      return c?c.l:id;
+    }
+    function hasCost(k){ return !!((exp[k]||{}).id)&&parseFloat((exp[k]||{}).amt)>0; }
+    // A goal with a cost and no extra sales still has timing worth setting, so
+    // the list is both sides, not just the ones that sell.
+    var live=Object.keys(Object.assign({},m,exp))
+      .filter(function(k){return parseFloat((m[k]||{}).units)>0||hasCost(k);})
+      .filter(function(k){return !!String(goals[parseInt(k)]||"").trim();})
+      .sort(function(a,b){return parseInt(a)-parseInt(b);});
+    if(!live.length){ setGstLoad(false); return; }
+    var lines=live.map(function(k){
+      var gi=parseInt(k);
+      var u=parseFloat((m[k]||{}).units)||0;
+      return "GOAL "+(gi+1)+": "+String(goals[gi]||"").trim()+
+        "\n   EXTRA UNITS A YEAR ONCE RUNNING: "+(u?String(u):"none - this goal does not add sales")+
+        (hasCost(k)?("\n   ITS COST: "+fmt(parseFloat(exp[k].amt))+" a year of "+catLabel(exp[k].id)):
+                    "\n   ITS COST: none entered")+
+        "\n   HOW: "+(fdRef.current["goalHow"+(gi+1)]||"not specified")+
+        "\n   RESOURCES NEEDED: "+(fdRef.current["goalRes"+(gi+1)]||"not specified");
+    }).join("\n");
+    var m1=cfMonthNum();
+    var prompt="For each goal below, say WHEN its extra sales start landing in a 12-month "+
+      "cashflow forecast, and how many months they take to build up to full rate.\n\n"+
+      "Business: "+(fdRef.current.bizName||"this business")+" in "+(fdRef.current.industry||"not specified")+"\n"+
+      "Location(s): "+bizLocation()+"\n"+
+      "What it does: "+(fdRef.current.description||fdRef.current.history||"not specified")+"\n"+
+      (m1?("Month 1 of the forecast is "+SEAS_LONG[m1-1]+".\n"):"")+
+      "\n"+lines+"\n\n"+
+      "Rules:\n"+
+      "- COST is the month that goal\u2019s spending starts, 1 to 12. Give it only for a goal with a cost entered.\n"+
+      "- START is the first month any extra sales from that goal are in the bank, 1 to 12. "+
+      "Almost nothing starts in month 1: the work has to be done first. START must never be EARLIER than COST - you pay before you earn.\n"+
+      "- BUILD is how many months to reach the full rate, 1 to 12. Something that needs a reputation, referrals or search ranking builds slowly; a new product on an existing shelf builds fast.\n"+
+      "- For a goal that adds no sales, give COST only and START 12 BUILD 1.\n"+
+      "- Be conservative for a one-person business in "+bizLocation()+".\n"+
+      "- A goal whose sales cannot realistically start inside the year should be given START 12.\n\n"+
+      "Reply with ONLY one line per goal, in exactly this form and nothing else:\n"+
+      "GOAL N: cost=2 start=4 build=3 | [max 12 words on why]";
+    try{
+      var data=await aiFetch({max_tokens:300,messages:[{role:"user",content:prompt}]});
+      var text=(data.content||[]).map(function(x){return x.text||"";}).join("");
+      var map=goalSalesMap(), emap=goalExpMap(), hits=0, chits=0, whys=[];
+      text.split("\n").forEach(function(line){
+        var gm=line.match(/goal\s*(\d+)\b/i);
+        if(!gm)return;
+        var gi=parseInt(gm[1],10)-1;
+        if(!(gi>=0&&gi<24))return;
+        var sm=line.match(/\bstart\s*=?\s*(\d{1,2})\b/i);
+        var bm=line.match(/\bbuild\s*=?\s*(\d{1,2})\b/i);
+        var cm=line.match(/\bcost\s*=?\s*(\d{1,2})\b/i);
+        var wm2=line.match(/\|\s*(.+)$/);
+        var cst=cm?parseInt(cm[1],10):NaN;
+        var st=sm?parseInt(sm[1],10):NaN;
+        // The cost cannot start after the sales it pays for.
+        if(cst>=1&&cst<=12&&st>=1&&st<=12&&cst>st)cst=st;
+        if(cst>=1&&cst<=12&&emap[gi]&&emap[gi].id&&parseFloat(emap[gi].amt)>0){
+          emap[gi]={id:emap[gi].id,amt:emap[gi].amt,start:(cst>1?String(cst):"")};
+          chits++;
+        }
+        if(st>=1&&st<=12&&map[gi]&&parseFloat(map[gi].units)>0){
+          var bd=bm?parseInt(bm[1],10):1;
+          if(!(bd>=1&&bd<=12))bd=1;
+          bd=Math.min(bd,13-st);   // a build cannot run past month 12
+          map[gi]={units:map[gi].units,start:String(st),build:String(bd)};
+          hits++;
+        }
+        if((hits||chits)&&wm2&&wm2[1].trim())whys.push("Goal "+(gi+1)+": "+wm2[1].trim().replace(/\s+/g," "));
+      });
+      if(hits||chits){
+        if(hits){
+          fdRef.current.goalSalesTimed="1";
+          writeGoalSales(map,true);
+        }
+        if(chits)writeGoalExp(emap,true);
+        setGstNote(whys.join(" \u00b7 ").slice(0,400));
+        track("goal_timing_ai",{goals_timed:hits+chits});
+      }else{
+        setGstNote("The suggestion came back in a form we could not read. Try again, or set the months yourself.");
+      }
+    }catch(e){
+      if(String(e&&e.message)!=="ai locked"){
+        setGstNote("Could not get a suggestion just now. Try again in a moment.");
+      }
+    }
+    setGstLoad(false);
   }
 
   async function suggestGoalSales(){
@@ -3030,10 +3294,132 @@ export default function App(){
     var bizName=fdRef.current.bizName||"Business";
     var mos=cfRows.map(function(r){return r.month.replace("Month ","M");});
 
+  // ---------------------------------------------------------------------------
+  // Minimal .xlsx writer. An .xlsx is a zip of XML parts; JSZip is already
+  // loaded for the Word export, so this replaces SheetJS (881KB, two high
+  // advisories) with the few parts we actually use: one sheet of strings and
+  // numbers, column widths, a frozen pane, and a 2dp format on named rows.
+  // ---------------------------------------------------------------------------
+  function bpdBuildXlsx(opts){
+    var data      = opts.data;                       // array of arrays
+    var sheetName = opts.sheetName || "Sheet1";
+    var cols      = opts.cols      || [];            // [{wch:28},…]
+    var freeze    = opts.freeze    || null;          // {xSplit:1,ySplit:3}
+    var decRows   = opts.decimalRowLabels || [];     // first-column labels shown to 2dp
+    var JSZipRef  = opts.JSZip;
+
+    function esc(v){
+      return String(v)
+        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"")
+        .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+        .replace(/"/g,"&quot;");
+    }
+    function colRef(n){                               // 0 -> A, 26 -> AA
+      var s="";
+      for(n=n+1; n>0; ){ var r=(n-1)%26; s=String.fromCharCode(65+r)+s; n=(n-r-1)/26; }
+      return s;
+    }
+
+    var decSet={};
+    decRows.forEach(function(l){ decSet[l]=1; });
+
+    var rowsXml=[], maxC=0;
+    for(var R=0;R<data.length;R++){
+      var row=data[R]||[], cells=[];
+      var twoDp = decSet[row[0]] ? true : false;
+      for(var C=0;C<row.length;C++){
+        var v=row[C];
+        if(v===null||v===undefined||v==="") continue;
+        if(C>maxC) maxC=C;
+        var ref=colRef(C)+(R+1);
+        if(typeof v==="number"&&isFinite(v)){
+          cells.push('<c r="'+ref+'"'+(twoDp&&C>0?' s="1"':'')+'><v>'+v+'</v></c>');
+        }else{
+          cells.push('<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>');
+        }
+      }
+      if(cells.length) rowsXml.push('<row r="'+(R+1)+'">'+cells.join("")+'</row>');
+    }
+
+    var colsXml="";
+    if(cols.length){
+      colsXml="<cols>"+cols.map(function(c,i){
+        var w=(c.wch||10)+0.83203125;   // SheetJS's wch -> width padding
+        return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>';
+      }).join("")+"</cols>";
+    }
+
+    var paneXml="";
+    if(freeze){
+      var x=freeze.xSplit||0, y=freeze.ySplit||0;
+      paneXml='<pane xSplit="'+x+'" ySplit="'+y+'" topLeftCell="'+colRef(x)+(y+1)+
+              '" activePane="bottomRight" state="frozen"/>'+
+              '<selection pane="bottomRight" activeCell="'+colRef(x)+(y+1)+'" sqref="'+colRef(x)+(y+1)+'"/>';
+    }
+    var dim="A1:"+colRef(maxC)+(data.length||1);
+
+    var sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+      '<dimension ref="'+dim+'"/>'+
+      '<sheetViews><sheetView workbookViewId="0">'+paneXml+'</sheetView></sheetViews>'+
+      '<sheetFormatPr defaultRowHeight="15"/>'+
+      colsXml+'<sheetData>'+rowsXml.join("")+'</sheetData>'+
+      '</worksheet>';
+
+    var styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+      '<numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts>'+
+      '<fonts count="1"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>'+
+      '<fills count="2"><fill><patternFill patternType="none"/></fill>'+
+      '<fill><patternFill patternType="gray125"/></fill></fills>'+
+      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'+
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+      '<cellXfs count="2">'+
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
+        '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'+
+      '</cellXfs>'+
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'+
+      '</styleSheet>';
+
+    var workbook='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'+
+      ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+
+      '<sheets><sheet name="'+esc(sheetName).slice(0,31)+'" sheetId="1" r:id="rId1"/></sheets>'+
+      '</workbook>';
+
+    var wbRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'+
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'+
+      '</Relationships>';
+
+    var rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'+
+      '</Relationships>';
+
+    var contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'+
+      '<Default Extension="xml" ContentType="application/xml"/>'+
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+
+      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'+
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+
+      '</Types>';
+
+    var zip=new JSZipRef();
+    zip.file("[Content_Types].xml",contentTypes);
+    zip.folder("_rels").file(".rels",rootRels);
+    var xl=zip.folder("xl");
+    xl.file("workbook.xml",workbook);
+    xl.file("styles.xml",styles);
+    xl.folder("_rels").file("workbook.xml.rels",wbRels);
+    xl.folder("worksheets").file("sheet1.xml",sheet);
+    return zip;
+  }
+
     function buildExcel(){
-      var XLSX=window.XLSX;
-      if(!XLSX){alert("Excel library not loaded. Please try again.");return;}
-      var wb=XLSX.utils.book_new();
+      if(!window.JSZip){alert("Excel library not loaded. Please try again.");return;}
       var taxWord=(cfRows[0]&&cfRows[0].taxWord)||"tax";
       var data=[];
       var header=[""].concat(mos).concat(["Total"]);
@@ -3146,33 +3532,39 @@ export default function App(){
         data.push(["Prepared with B-PlanDIY. Figures are a forecast, not advice - check them with your accountant."]);
       })();
 
-      var ws=XLSX.utils.aoa_to_sheet(data);
-      // Show cents on the Avg Price and Avg Cost rows.
-      (function(){
-        for(var R=0;R<data.length;R++){
-          if(data[R][0]!=="Avg Price"&&data[R][0]!=="Avg Cost")continue;
-          for(var C=1;C<data[R].length;C++){
-            var ref=XLSX.utils.encode_cell({r:R,c:C});
-            if(ws[ref]&&typeof ws[ref].v==="number")ws[ref].z="0.00";
-          }
-        }
-      })();
       var wsCols=[{wch:28}];
       for(var wi=0;wi<mos.length+1;wi++)wsCols.push({wch:12});
-      ws["!cols"]=wsCols;
-      ws["!freeze"]={xSplit:1,ySplit:3};
-      XLSX.utils.book_append_sheet(wb,ws,"Cashflow Forecast");
-      XLSX.writeFile(wb,bizName.replace(/[^a-z0-9]/gi,"-")+"-cashflow.xlsx");
+      var zip=bpdBuildXlsx({
+        data:data,
+        sheetName:"Cashflow Forecast",
+        cols:wsCols,
+        freeze:{xSplit:1,ySplit:3},
+        decimalRowLabels:["Avg Price","Avg Cost"],
+        JSZip:window.JSZip
+      });
+      zip.generateAsync({type:"blob",compression:"DEFLATE",
+        mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})
+        .then(function(blob){
+          var url=URL.createObjectURL(blob);
+          track("export_excel",{});
+          var a=document.createElement("a");
+          a.href=url;a.download=bizName.replace(/[^a-z0-9]/gi,"-")+"-cashflow.xlsx";
+          document.body.appendChild(a);a.click();
+          setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(url);},1000);
+        })
+        .catch(function(err){alert("Could not build the Excel file: "+err.message);});
     }
 
-    if(window.XLSX){
+    if(window.JSZip){
       buildExcel();
     } else {
-      var xlsxScript=document.createElement("script");
-      xlsxScript.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
-      xlsxScript.onload=function(){buildExcel();};
-      xlsxScript.onerror=function(){alert("Could not load Excel library. Please try again.");};
-      document.head.appendChild(xlsxScript);
+      var zipScript=document.createElement("script");
+      zipScript.src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
+      zipScript.integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG";
+      zipScript.crossOrigin="anonymous";
+      zipScript.onload=function(){buildExcel();};
+      zipScript.onerror=function(){alert("Could not load Excel library. Please try again.");};
+      document.head.appendChild(zipScript);
     }
   }
   function generateWordDoc(){
@@ -3600,7 +3992,7 @@ export default function App(){
         tblRows.push(mhr("Other Transactions"));
         txCats.forEach(function(c){var vs=cfRows.map(function(r){return r.txDetail&&r.txDetail[c.id]||0;});if(vs.some(function(v){return v!==0;}))tblRows.push(mr(txLabel(c,cfRows[0]&&cfRows[0].taxWord),cfRows.map(function(r){return r.txDetail&&r.txDetail[c.id]||0;}),false));});
         tblRows.push(mrk("Total Other Transactions","otherTx",true));
-        tblRows.push(mhr("Cashflow"));tblRows.push(mrk("Net Cashflow","netCashflow",true));tblRows.push(mrk("Closing Balance","closingBalance",true,{noTotal:true}));
+        tblRows.push(mhr("Cashflow"));tblRows.push(mrk("Opening Balance","openingBalance",true,{noTotal:true}));tblRows.push(mrk("Net Cashflow","netCashflow",true));tblRows.push(mrk("Closing Balance","closingBalance",true,{noTotal:true}));
         cfChildren.push(new Table({width:{size:TBL_W,type:WidthType.DXA},columnWidths:colWidths,layout:TableLayoutType.FIXED,rows:tblRows}));
       }
 
@@ -3625,7 +4017,9 @@ export default function App(){
     // nothing usable was defined.
     function tryLastDocxSource(){
       var s3=document.createElement("script");
-      s3.src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js";
+      s3.src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js";
+      s3.integrity="sha384-4xaIisuLEy2lo2HkB2C4rEf7v8jbTb2kuogX6TkuEt9feTWKBSFSOzsqNNbV+sKh";
+      s3.crossOrigin="anonymous";
       s3.onload=function(){
         if(window.docx&&window.docx.Document){buildAndSave();return;}
         alert("The Word library could not be loaded. Your plan is safe - please try again in a few minutes, or use Export data to save a backup in the meantime.");
@@ -3639,7 +4033,9 @@ export default function App(){
       buildAndSave();
     } else {
       var s=document.createElement("script");
-      s.src="https://cdnjs.cloudflare.com/ajax/libs/docx/8.5.0/docx.umd.min.js";
+      s.src="https://unpkg.com/docx@8.5.0/build/index.umd.js";
+      s.integrity="sha384-4xaIisuLEy2lo2HkB2C4rEf7v8jbTb2kuogX6TkuEt9feTWKBSFSOzsqNNbV+sKh";
+      s.crossOrigin="anonymous";
       s.onload=function(){
         if(window.docx&&window.docx.Document){buildAndSave();return;}
         tryLastDocxSource();
@@ -3739,7 +4135,10 @@ export default function App(){
       var oLoan=needOneOff(f.openLoan);
       if(oLoan)finBits.push("Loans still to repay on day one: $"+oLoan.toLocaleString());
     }
-    if(f.equity)finBits.push("Equity: "+f.equity);
+    // Only when the already-trading box is ticked. The field is hidden
+    // otherwise, and a value left behind from an earlier tick must not
+    // quietly end up in the written plan.
+    if(finDetail&&f.equity)finBits.push("Equity: "+f.equity);
     finBits.push("Expenses: "+expText);
     finBits.push("Other transactions: "+txText);
     var finText=finBits.join(" | ");
@@ -3777,6 +4176,30 @@ export default function App(){
         ". Treat the income tax figure as an estimate only.";
     }
     finText+=monthlyText;
+
+    // The calculated months above show sales climbing, but nothing told the
+    // model that the climb is deliberate. It read the quiet early months as a
+    // weakness and wrote around them. If the owner has used the build-up
+    // helper, say plainly what the build is - read off the twelve months
+    // themselves, so a hand edit or a season laid over the top is described as
+    // it actually stands rather than as it was first set.
+    if(parseFloat(cleanNum(String(f.rampFull||"")))>0){
+      var gUnits=Array.from({length:12},function(_,n){
+        return parseFloat(cleanNum(String(f["monthlyUnitsM"+(n+1)]||"")))||0;});
+      var gMax=Math.max.apply(null,gUnits);
+      if(gUnits[0]>0&&gMax>=gUnits[0]*1.15){
+        var gHit=0;
+        for(var gq=0;gq<12;gq++){ if(gUnits[gq]>=gMax*0.95){gHit=gq;break;} }
+        var gM1=cfMonthNum();
+        var gHitLabel=gM1?SEAS_LONG[(gM1-1+gHit)%12]:("month "+(gHit+1));
+        finText+="\n\nSALES BUILD-UP - state this plainly when describing the forecast: "+
+          "sales are forecast to build from about "+Math.round(gUnits[0]).toLocaleString()+" "+unitMany()+
+          " in the first month to about "+Math.round(gMax).toLocaleString()+" "+unitMany()+
+          " a month by "+gHitLabel+", and to hold around that level. "+
+          "The quieter early months are a deliberate build-up to a sustainable trading level, not a downturn. "+
+          "Describe them as the time it takes to win customers and fill capacity, and do not apologise for them.";
+      }
+    }
     var onlineText=onlineCh.map(function(c){return f[c.id]?c.label+": "+f[c.id]:null;}).filter(Boolean).join(", ")||"Not provided";
     var contactText=[f.cName?"Name: "+f.cName:null,f.cEmail?"Email: "+f.cEmail:null,f.cMobile?"Mobile: "+f.cMobile:null].filter(Boolean).join(", ")||"Not provided";
     var legalText=(legalOpts.find(function(o){return o.v===legalStatus;})||{}).l||"Not specified";
@@ -4306,28 +4729,42 @@ export default function App(){
   // A goal that has been deleted or blanked leaves its stored line behind.
   // No row is drawn for it, so it would be counted without being visible.
   function goalLives(gi){ return !!String((goals||[])[gi]||"").trim(); }
+  // Each entry is {units,start,build}. A plain string is accepted on the way in
+  // so the Step 4 AI button, which only knows about units, still works.
   function goalSalesMap(){
     var m={};
     String(fdRef.current.goalSalesLines||"").split("|").filter(Boolean).forEach(function(p){
       var b=p.split(":");
       var i=parseInt(b[0]);
-      if(!isNaN(i)&&goalLives(i))m[i]=(b[1]||"").trim();
+      if(isNaN(i)||!goalLives(i))return;
+      m[i]={units:(b[1]||"").trim(),start:(b[2]||"").trim(),build:(b[3]||"").trim()};
     });
     return m;
   }
-  function goalSalesFor(gi){ return goalSalesMap()[gi]||""; }
+  function goalSalesRowFor(gi){
+    var r=goalSalesMap()[gi];
+    return r||{units:"",start:"",build:""};
+  }
+  function goalSalesFor(gi){ return goalSalesRowFor(gi).units||""; }
   function goalSalesSum(){
     var m=goalSalesMap(),t=0;
-    Object.keys(m).forEach(function(k){var n=parseFloat(m[k]);if(!isNaN(n))t+=n;});
+    Object.keys(m).forEach(function(k){var n=parseFloat(m[k].units);if(!isNaN(n))t+=n;});
     return t;
   }
+  // What the goals actually add INSIDE the twelve months, which is less than
+  // the annual total for anything that starts partway through the year.
+  function goalUnitsApplied(){
+    return goalUnitsSeries(fdRef.current).reduce(function(a,v){return a+v;},0);
+  }
   function writeGoalSales(map,remount){
+    function norm(v){ return (v&&typeof v==="object")?v:{units:String(v==null?"":v),start:"",build:""}; }
     fdRef.current.goalSalesLines=Object.keys(map)
-      .filter(function(k){return goalLives(k)&&String(map[k]).length;})
-      .map(function(k){return k+":"+map[k];}).join("|");
+      .filter(function(k){return goalLives(k)&&String(norm(map[k]).units).length;})
+      .map(function(k){var r=norm(map[k]);
+        return k+":"+r.units+":"+(r.start||"")+":"+(r.build||"");}).join("|");
     // Mirror the sum so Step 5 and the plan prompt still read one figure.
     var t=0;
-    Object.keys(map).forEach(function(k){var n=parseFloat(map[k]);if(!isNaN(n))t+=n;});
+    Object.keys(map).forEach(function(k){var n=parseFloat(norm(map[k]).units);if(!isNaN(n))t+=n;});
     fdRef.current.goalSalesTotal=t?String(Math.round(t)):"";
     saveToStorage();refreshLive();
     // Only remount when values are replaced wholesale (the AI button). Doing it
@@ -4336,8 +4773,58 @@ export default function App(){
   }
   function setGoalSalesFor(gi,val){
     var m=goalSalesMap();
-    m[gi]=String(val).replace(/[^0-9.-]/g,"");
+    var prev=m[gi]||{start:"",build:""};
+    m[gi]={units:String(val).replace(/[^0-9.-]/g,""),start:prev.start||"",build:prev.build||""};
     writeGoalSales(m);
+  }
+  function setGoalSalesTiming(gi,start,build){
+    var m=goalSalesMap();
+    var prev=m[gi];
+    if(!prev)return;
+    m[gi]={units:prev.units,
+      start:(start!==undefined?String(start):(prev.start||"")),
+      build:(build!==undefined?String(build):(prev.build||""))};
+    fdRef.current.goalSalesTimed="1";
+    writeGoalSales(m);
+    setGsVersion(function(v){return v+1;});
+  }
+  // A first guess at when each goal's extra sales start, from what the plan
+  // already says rather than from nothing. Where the goal has a cost with a
+  // start month - a hire, say - the sales follow the month after it, because
+  // you pay before you earn. Where it has no such anchor the goals are
+  // staggered, which is a placeholder and is labelled as one on screen.
+  function suggestedGoalTiming(){
+    var m=goalSalesMap();
+    var keys=Object.keys(m).filter(function(k){return parseFloat(m[k].units)>0;})
+      .sort(function(a,b){return parseInt(a)-parseInt(b);});
+    var exp=goalExpMap();
+    var out={}, nth=0;
+    keys.forEach(function(k){
+      var costStart=parseInt((exp[k]||{}).start);
+      var st, why;
+      if(costStart>=1&&costStart<=12){
+        st=Math.min(12,costStart+1);
+        why="cost";
+      }else{
+        st=Math.min(12,3+nth*2);
+        why="stagger";
+        nth++;
+      }
+      out[k]={start:st,build:Math.min(3,13-st),why:why};
+    });
+    return out;
+  }
+  function applySuggestedGoalTiming(){
+    var sug=suggestedGoalTiming();
+    var keys=Object.keys(sug);
+    if(!keys.length)return;
+    var m=goalSalesMap();
+    keys.forEach(function(k){
+      if(!m[k])return;
+      m[k]={units:m[k].units,start:String(sug[k].start),build:String(sug[k].build)};
+    });
+    fdRef.current.goalSalesTimed="1";
+    writeGoalSales(m,true);
   }
 
   function goalExpMap(){
@@ -4365,8 +4852,13 @@ export default function App(){
     var m=goalExpMap();
     var prev=m[gi]||{};
     m[gi]={id:id,amt:String(amt).replace(/[^0-9.-]/g,""),start:(start!==undefined?start:(prev.start||""))};
-    // A start month only makes sense for a salary
-    if(!PEOPLE_CATS[id])m[gi].start="";
+    // A start month used to be allowed only on a salary. Rent on a second
+    // site, a lease, insurance on a new vehicle, a subscription or launch
+    // marketing do not start in month 1 either - and now that a goal's extra
+    // SALES can start in month 7, a cost that could only do so if it happened
+    // to be a salary was the odd one out. Clearing the category clears the
+    // month with it, since there is nothing left for it to describe.
+    if(!id)m[gi].start="";
     writeGoalExp(m);
   }
   function goalExpMonthsFor(row){
@@ -4421,10 +4913,87 @@ export default function App(){
     );
   }
 
+  // Base expenses, the goal extras, and the total the forecast uses - the Money
+  // out counterpart of SalesStack. Per category it would be a wall of tables,
+  // so this is the whole expense line, with the goal portion split out. Total
+  // comes from the forecast and the base is backed out of it, so the three rows
+  // reconcile with the cashflow and with each other.
+  function ExpenseStack(){
+    var rowsL=liveRows||[];
+    if(rowsL.length<12)return null;
+    var ser=goalExpSeries(fdRef.current);
+    var ex=Array.from({length:12},function(_,i){
+      return Math.round(Object.keys(ser).reduce(function(a,id){return a+(ser[id][i]||0);},0));});
+    if(!ex.reduce(function(a,v){return a+v;},0))return null;
+    var tot=rowsL.map(function(r){return Math.round(r.totalExpenses||0);});
+    var base=tot.map(function(v,i){return v-ex[i];});
+    var sum=function(a){return a.reduce(function(x,y){return x+y;},0);};
+    var lab={fontSize:12,color:"#5A6C7E",padding:"4px 10px 4px 0",textAlign:"left",whiteSpace:"nowrap"};
+    var head={fontSize:10.5,color:"#5A6C7E",padding:"3px 6px",textAlign:"right",fontWeight:600,whiteSpace:"nowrap"};
+    var cell={fontSize:12,padding:"4px 6px",textAlign:"right",whiteSpace:"nowrap"};
+    var bands=[["Base",base,"#29384A",false],["+ Goals",ex,"#1B4FA8",false],["= Total",tot,"#01236D",true]];
+    return (<div style={{marginTop:2,marginBottom:16,border:"1px solid #E3E8F0",borderRadius:9,background:"#FCFCFA",padding:"10px 11px"}}>
+      <div style={{fontSize:12.5,fontWeight:600,color:"#01236D",marginBottom:6}}>Expenses a month &mdash; base plus goals</div>
+      <div style={{overflowX:"auto"}}>
+        <table style={{borderCollapse:"collapse",minWidth:"100%"}}>
+          <thead><tr>
+            <th style={lab}></th>
+            {tot.map(function(_,i){return <th key={i} style={head}>{shortMonthFor(i+1)}</th>;})}
+            <th style={Object.assign({},head,{borderLeft:"1px solid #E3E8F0"})}>Year</th>
+          </tr></thead>
+          <tbody>
+            {bands.map(function(b,ri){
+              var strong=b[3]?{fontWeight:700}:null;
+              return (<tr key={ri} style={b[3]?{borderTop:"1px solid #E3E8F0"}:null}>
+                <td style={Object.assign({},lab,b[3]?{fontWeight:700,color:"#01236D"}:null)}>{b[0]}</td>
+                {b[1].map(function(v,i){return <td key={i} style={Object.assign({},cell,{color:b[2]},strong)}>{fmt(v)}</td>;})}
+                <td style={Object.assign({},cell,{color:b[2],borderLeft:"1px solid #E3E8F0",fontWeight:700})}>{fmt(sum(b[1]))}</td>
+              </tr>);
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div style={{fontSize:11,color:"#5A6C7E",marginTop:7,lineHeight:1.45}}>
+        Total is the figure the forecast uses, and includes depreciation and interest. The goal costs are added on top from the month each one starts.
+      </div>
+    </div>);
+  }
+
   function GoalExpApply(){
+    var ser=goalExpSeries(fdRef.current);
     var byCat=goalExpByCategory();
-    var rows=Object.keys(byCat).map(function(id){return {id:id,amt:byCat[id]};});
+    var rows=Object.keys(byCat).map(function(id){
+      return {id:id,amt:byCat[id],ser:ser[id]||Array(12).fill(0)};});
     if(!rows.length)return null;
+    // What a category actually costs per month, and from when. The panel used
+    // to divide the already-reduced 12-month figure by twelve: a 12,000 salary
+    // starting in July showed as "6,000 total, 500 a month" when the forecast
+    // charges 1,000 a month for six months. Nothing on screen matched the
+    // cashflow, so it is read off the same series the cashflow uses.
+    function monthlyNote(a){
+      var v=a.map(function(x){return Math.round(x);});
+      var nz=[]; v.forEach(function(x,i){ if(x>0)nz.push(i); });
+      if(!nz.length)return "";
+      var same=nz.every(function(i){return v[i]===v[nz[0]];});
+      if(same){
+        var st=nz[0]+1;
+        return fmt(v[nz[0]])+" a month"+(st>1?(" from "+monthNameFor(st)):", full year");
+      }
+      var mx=Math.max.apply(null,v), at=0;
+      for(var k=0;k<12;k++){ if(v[k]>=mx){ at=k; break; } }
+      return "rising to "+fmt(mx)+" a month by "+monthNameFor(at+1);
+    }
+    // Which goals feed a category, and when each one starts - lost entirely by
+    // the aggregation, so a category could say nothing about its own timing.
+    function goalsInCat(id){
+      var m=goalExpMap();
+      return Object.keys(m).filter(function(k){return m[k].id===id&&parseFloat(m[k].amt);})
+        .sort(function(a,b){return parseInt(a)-parseInt(b);})
+        .map(function(k){
+          var st=parseInt(m[k].start);
+          return {gi:parseInt(k),amt:parseFloat(m[k].amt),start:(st>=1&&st<=12)?st:1};
+        });
+    }
     var on=fdRef.current.goalExpApply==="1";
     var total=goalExpTotalSum();
     function labelFor(id){var m=expCats.filter(function(e){return e.id===id;})[0];return m?m.l:id;}
@@ -4456,6 +5025,18 @@ export default function App(){
         {!on&&GoalPanelOffNote()}
         {on&&(<div style={{marginTop:10}}>
           <div style={{fontSize:13,color:"#5A6C7E",marginBottom:6}}>Added to these expense categories:</div>
+          {/* The same suggestion as the Money in panel - it sets the cost month
+              and the sales month together, so the two cannot end up saying the
+              business earns before it spends. Offered here as well because a
+              goal that costs money and adds no sales never appears over there. */}
+          <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:9}}>
+            <button style={gstLoad?suggestBtnBusy:suggestBtn} disabled={gstLoad}
+              onClick={function(){suggestGoalSalesTiming();}}>
+              {gstLoad?busyLabel("Working on it\u2026"):"Suggest timing with AI"}
+            </button>
+            <span style={{fontSize:11,color:"#29384A",fontStyle:"italic",flex:"1 1 160px",minWidth:0,lineHeight:1.45}}>Sets the month each goal&rsquo;s spending starts, and when its extra sales follow. Change any month in Step 4.</span>
+          </div>
+          {!!gstNote&&<div style={{fontSize:12,color:"#5A6C7E",lineHeight:1.55,marginBottom:9}}>{gstNote}</div>}
           {rows.map(function(r,i){
             var gk="goalExpM_"+r.id;
             var ov=fdRef.current[gk]||"";
@@ -4468,9 +5049,23 @@ export default function App(){
                   <span style={{fontSize:13,color:"#01236D",fontWeight:600}}>{labelFor(r.id)}</span>
                   <span style={{fontSize:13,color:"#5A6C7E"}}>
                     12-month total <strong style={{color:"#01236D"}}>{fmt(sum)}</strong>
-                    {!overridden&&<span> &middot; {fmt(r.amt/12)} a month</span>}
+                    {!overridden&&!!monthlyNote(r.ser)&&<span> &middot; {monthlyNote(r.ser)}</span>}
                   </span>
                 </div>
+                {!overridden&&(function(){
+                  var gl=goalsInCat(r.id);
+                  if(gl.length<1)return null;
+                  var anyLater=gl.some(function(x){return x.start>1;});
+                  if(gl.length===1&&!anyLater)return null;   // nothing to explain
+                  return (<div style={{fontSize:12,color:"#5A6C7E",marginTop:5,lineHeight:1.5}}>
+                    {gl.map(function(x,n){
+                      return (<span key={x.gi}>{n?" \u00b7 ":""}
+                        <strong style={{color:"#29384A",fontWeight:600}}>{"Goal "+(x.gi+1)}</strong>
+                        {" "+fmt(x.amt/12)+" a month"+(x.start>1?(" from "+monthNameFor(x.start)):"")}
+                      </span>);
+                    })}
+                  </div>);
+                })()}
                 <div style={{display:"flex",alignItems:"center",gap:8,marginTop:6}}>
                   <input type="checkbox" id={"gx-"+r.id} checked={!!gridChecks[gk]} style={{width:14,height:14,cursor:"pointer",accentColor:GREEN}}
                     onChange={function(){toggleGrid(gk);}}/>
@@ -4490,6 +5085,53 @@ export default function App(){
     );
   }
 
+  // Base sales, the goal extras, and the total the forecast actually uses -
+  // three rows across the twelve months. The base and the goal units were two
+  // separate grids with nothing anywhere showing them added together, so the
+  // only way to see a month's real sales was to open the Cashflow tab. The
+  // total is taken from the forecast rather than re-added here, and the base is
+  // backed out of it, so these three rows always reconcile with the cashflow
+  // and with each other.
+  function SalesStack(){
+    var rows=liveRows||[];
+    if(rows.length<12)return null;
+    var gs=goalUnitsSeries(fdRef.current);
+    if(!gs.reduce(function(a,v){return a+v;},0))return null;
+    var tot=rows.map(function(r){return Math.round(r.units||0);});
+    var ex=gs.map(function(v){return Math.round(v);});
+    var base=tot.map(function(v,i){return v-ex[i];});
+    var sum=function(a){return a.reduce(function(x,y){return x+y;},0);};
+    var lab={fontSize:12,color:"#5A6C7E",padding:"4px 10px 4px 0",textAlign:"left",whiteSpace:"nowrap"};
+    var head={fontSize:10.5,color:"#5A6C7E",padding:"3px 6px",textAlign:"right",fontWeight:600,whiteSpace:"nowrap"};
+    var cell={fontSize:12,padding:"4px 6px",textAlign:"right",whiteSpace:"nowrap"};
+    var bands=[["Base",base,"#29384A",false],["+ Goals",ex,"#1B4FA8",false],["= Total",tot,"#01236D",true]];
+    return (<div style={{marginTop:2,marginBottom:14,border:"1px solid #E3E8F0",borderRadius:9,background:"#FCFCFA",padding:"10px 11px"}}>
+      <div style={{fontSize:12.5,fontWeight:600,color:"#01236D",marginBottom:6}}>{cap1(unitMany())+" a month \u2014 base plus goals"}</div>
+      <div style={{overflowX:"auto"}}>
+        <table style={{borderCollapse:"collapse",minWidth:"100%"}}>
+          <thead><tr>
+            <th style={lab}></th>
+            {tot.map(function(_,i){return <th key={i} style={head}>{shortMonthFor(i+1)}</th>;})}
+            <th style={Object.assign({},head,{borderLeft:"1px solid #E3E8F0"})}>Year</th>
+          </tr></thead>
+          <tbody>
+            {bands.map(function(b,ri){
+              var strong=b[3]?{fontWeight:700}:null;
+              return (<tr key={ri} style={b[3]?{borderTop:"1px solid #E3E8F0"}:null}>
+                <td style={Object.assign({},lab,b[3]?{fontWeight:700,color:"#01236D"}:null)}>{b[0]}</td>
+                {b[1].map(function(v,i){return <td key={i} style={Object.assign({},cell,{color:b[2]},strong)}>{v.toLocaleString()}</td>;})}
+                <td style={Object.assign({},cell,{color:b[2],borderLeft:"1px solid #E3E8F0",fontWeight:700})}>{sum(b[1]).toLocaleString()}</td>
+              </tr>);
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div style={{fontSize:11,color:"#5A6C7E",marginTop:7,lineHeight:1.45}}>
+        Total is the figure the forecast uses. Base is what you entered above; the goal units are added on top from the month each goal starts.
+      </div>
+    </div>);
+  }
+
   function GoalApply(props){
     var total=parseFloat(fdRef.current[props.totalKey])||0;
     var on=fdRef.current[props.applyKey]==="1";
@@ -4498,6 +5140,10 @@ export default function App(){
     var sum=overridden?parseMonthly(monthly,0).reduce(function(a,b){return a+(b||0);},0):total;
     var diff=Math.round(sum-total);
     if(!total)return null;
+    // Whether any goal has been given a start month or a build, and what that
+    // leaves landing inside the twelve months.
+    var timed=!!props.timing&&goalSalesRows(fdRef.current).some(function(r){return r.start>1||r.build>1;});
+    var applied=timed?goalUnitsApplied():total;
     return (
       <div style={goalPanelShell(on)}>
         {GoalPanelEyebrow()}
@@ -4513,6 +5159,14 @@ export default function App(){
               if(turningOn){
                 fdRef.current[props.monthlyKey+"_monthly"]="";
                 setGridChecks(function(pp){var n=Object.assign({},pp);n[props.monthlyKey]=false;return n;});
+                // An even spread from month 1 says every goal delivers from the
+                // first week, which is almost never true. Start from a timing
+                // guess built out of what the plan already says, labelled on
+                // screen as a placeholder. Only once, and never over timing the
+                // owner or the AI has already set.
+                if(props.timing&&String(fdRef.current.goalSalesTimed||"")!=="1"){
+                  applySuggestedGoalTiming();
+                }
               }
               saveToStorage();refreshLive();
             }}/>
@@ -4523,8 +5177,67 @@ export default function App(){
         {!on&&GoalPanelOffNote()}
         {on&&(<div style={{marginTop:8}}>
           <div style={{fontSize:13,color:"#5A6C7E",marginBottom:6}}>
-            {overridden?"Using your monthly amounts below.":"Spread evenly: "+(props.money?fmt(total/12):Math.round(total/12).toLocaleString())+" a month."}
+            {overridden
+              ?"Using your monthly amounts below."
+              :(timed
+                 ?("Timed per goal below \u2014 "+Math.round(applied).toLocaleString()+" "+
+                   (props.money?"":"units ")+"land inside the 12 months, of "+
+                   Math.round(total).toLocaleString()+" a year once every goal is running.")
+                 :"Spread evenly: "+(props.money?fmt(total/12):Math.round(total/12).toLocaleString())+" a month.")}
           </div>
+          {props.timing&&!overridden&&(function(){
+            // When each goal's extra sales land. The goal COSTS have carried a
+            // start month all along; the sales they produce had none, so a goal
+            // that does not happen until month 7 still sold from month 1.
+            var rows=goalSalesMap();
+            var keys=Object.keys(rows).filter(function(k){return parseFloat(rows[k].units)>0;})
+              .sort(function(a,b){return parseInt(a)-parseInt(b);});
+            if(!keys.length)return null;
+            var sug=suggestedGoalTiming();
+            var anyStagger=keys.some(function(k){return (sug[k]||{}).why==="stagger";});
+            var selS={fontFamily:"inherit",fontSize:12.5,padding:"5px 7px",borderRadius:6,
+              border:"1px solid #D8E2F0",background:"#fff",color:"#29384A",cursor:"pointer"};
+            return (<div key={"gst-"+gsVersion} style={{background:"#fff",border:"1px solid #E3E8F0",borderRadius:9,padding:"10px 11px",marginBottom:9}}>
+              <div style={{fontSize:12.5,fontWeight:600,color:"#01236D",marginBottom:7}}>When do these extra sales land?</div>
+              {keys.map(function(k){
+                var gi=parseInt(k);
+                var r=rows[k];
+                var st=parseInt(r.start)||1;
+                var bd=Math.min(parseInt(r.build)||1,13-st);
+                var g=String(goals[gi]||"");
+                return (<div key={k} style={{display:"flex",gap:7,alignItems:"center",flexWrap:"wrap",marginBottom:6}}>
+                  <span style={{flex:"1 1 150px",minWidth:0,fontSize:12.5,color:"#29384A",lineHeight:1.4}}>
+                    <strong style={{color:"#01236D"}}>{"Goal "+(gi+1)+": "}</strong>
+                    {g.length>46?g.slice(0,45)+"\u2026":g}
+                    <span style={{color:"#5A6C7E"}}>{" \u2014 "+Math.round(parseFloat(r.units)||0).toLocaleString()+" a year"}</span>
+                  </span>
+                  <select style={selS} value={String(st)}
+                    onChange={function(e){var v=parseInt(e.target.value);
+                      setGoalSalesTiming(gi,v,Math.min(bd,13-v));}}>
+                    {Array.from({length:12},function(_,n){return n+1;}).map(function(mn){
+                      return <option key={mn} value={String(mn)}>{"from "+monthNameFor(mn)}</option>;})}
+                  </select>
+                  <select style={selS} value={String(bd)}
+                    onChange={function(e){setGoalSalesTiming(gi,st,parseInt(e.target.value));}}>
+                    {[1,2,3,6,9].filter(function(n){return n<=13-st;}).map(function(n){
+                      return <option key={n} value={String(n)}>{n===1?"at full rate":("building over "+n+" months")}</option>;})}
+                  </select>
+                </div>);
+              })}
+              <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginTop:8}}>
+                <button style={gstLoad?suggestBtnBusy:suggestBtn} disabled={gstLoad}
+                  onClick={function(){suggestGoalSalesTiming();}}>
+                  {gstLoad?busyLabel("Working on it\u2026"):"Suggest timing with AI"}
+                </button>
+                <span style={{fontSize:11,color:"#29384A",fontStyle:"italic",flex:"1 1 150px",minWidth:0,lineHeight:1.45}}>
+                  {anyStagger
+                    ?"The months below are a placeholder, spaced out so they do not all start at once. Change any of them, or let the AI read your goals."
+                    :"Taken from the month each goal\u2019s costs start. Change any of them, or let the AI read your goals."}
+                </span>
+              </div>
+              {!!gstNote&&<div style={{fontSize:12,color:"#5A6C7E",lineHeight:1.55,marginTop:7}}>{gstNote}</div>}
+            </div>);
+          })()}
           <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>
             <input type="checkbox" id={"grid-"+props.monthlyKey} checked={!!gridChecks[props.monthlyKey]} style={{width:14,height:14,cursor:"pointer",accentColor:GREEN}}
               onChange={function(){toggleGrid(props.monthlyKey);}}/>
@@ -4925,21 +5638,31 @@ export default function App(){
       "- Give the BASE trading level: what this business sells without the growth initiatives in its plan. Extra units from those goals are added separately.\n"+
       "- The four must be consistent with each other. Check before answering: does this price minus this cost leave a margin that is normal for this trade, and can one operator at this stage actually deliver this many units a month?\n"+
       "- Units are whatever this business sells - cups, hours, jobs, subscriptions. Say which in the unit line.\n"+
-      "- Month 1 is the FIRST month of trading. For a business that has not started, that means a slow month, not a typical one.\n"+
-      "- Monthly growth is a percentage, compounding. Be conservative: most small businesses do not grow 10% a month for a year. A flat forecast is an acceptable answer.\n"+
+      // A business that has not opened does not grow at a compounding rate from
+      // a slow first month - it climbs to the level it can sustain and then
+      // holds there. Asking for a rate gave a curve with no ceiling, biggest
+      // jumps last, and a cash dip held open through the middle of the year.
+      (finDetail
+        ? "- Month 1 is the FIRST month of the forecast and this business is already trading, so it is a typical month.\n"+
+          "- Monthly growth is a percentage, compounding. Be conservative: most small businesses do not grow 10% a month for a year. A flat forecast is an acceptable answer.\n"
+        : "- This business has NOT started trading, and sales take time to build. Do NOT give a month-1 figure and a growth rate. Give the volume it reaches ONCE IT IS UP TO SPEED, and how many months it takes to get there.\n"+
+          "- Be conservative about how long that takes. Most one-person businesses need six to nine months to reach a steady level, and some take the whole year.\n")+
       "- Base these on what this kind of business in this place actually charges and sells. If you are unsure of a figure, still give your best estimate and say plainly in the note that it is a rough one to check.\n"+
       "- Never invent a source, a survey or a statistic.\n\n"+
       "Reply in EXACTLY this format and nothing else, four lines:\n"+
       "PRICE: [number, digits only] | [max 14 words on what one unit is and why this price]\n"+
       "COST: [number, digits only] | [max 14 words on what it costs to deliver one]\n"+
-      "UNITS: [number, digits only] | [max 14 words on the volume in month one]\n"+
-      "GROWTH: [number, digits only, percent a month] | [max 14 words on why]";
+      (finDetail
+        ? "UNITS: [number, digits only] | [max 14 words on the volume in a typical month]\n"+
+          "GROWTH: [number, digits only, percent a month] | [max 14 words on why]"
+        : "UNITS: [number, digits only - the volume a month ONCE UP TO SPEED] | [max 14 words on that level]\n"+
+          "RAMP: [whole number of months, 1 to 12, to reach that level] | [max 14 words on what has to happen first]");
     try{
       var data=await aiFetch({max_tokens:500,messages:[{role:"user",content:prompt}]},"startFigures");
       var text=(data.content||[]).map(function(x){return x.text||"";}).join("");
       var out={};
       text.split("\n").forEach(function(line){
-        var m=line.match(/^\s*(PRICE|COST|UNITS|GROWTH)\s*:\s*\$?\s*([0-9][0-9,]*\.?[0-9]*)\s*\|?\s*(.*)$/i);
+        var m=line.match(/^\s*(PRICE|COST|UNITS|GROWTH|RAMP)\s*:\s*\$?\s*([0-9][0-9,]*\.?[0-9]*)\s*\|?\s*(.*)$/i);
         if(!m)return;
         var v=parseFloat(m[2].replace(/,/g,""));
         if(isNaN(v))return;
@@ -4967,8 +5690,25 @@ export default function App(){
     }
     if(sfData.PRICE)put("avgPrice",sfData.PRICE.v);
     if(sfData.COST)put("avgCost",sfData.COST.v);
-    if(sfData.UNITS)put("month1Units",Math.round(sfData.UNITS.v));
-    if(sfData.GROWTH)put("unitGrowth",sfData.GROWTH.v);
+    // A business that has not started gets a build-up rather than a flat month
+    // and a growth rate: the level it reaches, and the months it takes. Only
+    // when the owner has nothing of their own in the sales boxes yet - the rule
+    // for every other field here applies to the twelve months too.
+    var rampReady=!!(sfData.RAMP&&sfData.UNITS&&!finDetail
+      &&!String(f.month1Units||"").trim()&&!unitsGridTotal());
+    if(rampReady){
+      f.rampFull=String(Math.round(sfData.UNITS.v));
+      f.rampMonths=String(Math.max(1,Math.min(12,Math.round(sfData.RAMP.v))));
+      if(!String(f.rampStart||"").trim())f.rampStart="20";
+      if(!String(f.rampCurve||"").trim())f.rampCurve="steady";
+      if(!gridChecks["monthlyUnits"])toggleGrid("monthlyUnits");
+      applyUnitRamp();
+      filled.push("rampFull");filled.push("rampMonths");
+      setRampVer(function(v){return v+1;});
+    }else{
+      if(sfData.UNITS)put("month1Units",Math.round(sfData.UNITS.v));
+      if(sfData.GROWTH)put("unitGrowth",sfData.GROWTH.v);
+    }
     saveToStorage();
     refreshLive();
     setFormVer(function(v){return v+1;});
@@ -5344,6 +6084,173 @@ export default function App(){
     setApAiLoad(false);
   }
 
+  // The calendar month the forecast starts in, 1-12, or 0 while no start date
+  // has been chosen. A seasonal shape is meaningless without it, so everything
+  // below falls back to leaving the shape where it was given.
+  function cfMonthNum(){
+    var pr=String((fdRef.current&&fdRef.current.cfStartDate)||"").split("-");
+    var m=parseInt(pr[1],10);
+    return (m>=1&&m<=12)?m:0;
+  }
+  var SEAS_SHORT=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var SEAS_LONG=["January","February","March","April","May","June","July","August",
+                 "September","October","November","December"];
+  // Short labels for the forecast's own twelve months, in order.
+  function seasLabels(){
+    var m1=cfMonthNum();
+    return Array.from({length:12},function(_,k){
+      return m1?SEAS_SHORT[(m1-1+k)%12]:("M"+(k+1));
+    });
+  }
+  // The twelve sales boxes as numbers, and what they come to.
+  function unitsGrid(){
+    var f=fdRef.current;
+    return Array.from({length:12},function(_,n){
+      return parseFloat(cleanNum(f["monthlyUnits"+"M"+(n+1)]||""))||0;
+    });
+  }
+  function unitsGridTotal(){
+    var cur=unitsGrid();
+    var tot=cur.reduce(function(a,v){return a+v;},0);
+    // One figure in month 1 and nothing after it is the usual starting point.
+    // Read that as an average month rather than as the whole year, which is
+    // what "Copy to all months" would have made of it.
+    return (cur[0]&&tot===cur[0])?cur[0]*12:tot;
+  }
+  // Redistribute the year on a shape, keeping the annual total. byPosition
+  // means the weights are already in the forecast's own month order, which is
+  // true of the AI's answer and of "Quiet start".
+  //
+  // The twelve months may already carry a build-up or a growth trend, so the
+  // shape currently baked in is divided out first and the new one multiplies
+  // what is underneath. A startup cafe has both a ramp and a summer, and a
+  // shape that simply replaced the year could only ever express one of them.
+  // Dividing out also makes this idempotent: without it, picking a shape twice
+  // compounded into a wilder and wilder year.
+  function applyUnitShape(weights,byPosition){
+    if(!weights)return;
+    var f=fdRef.current;
+    var cur=unitsGrid();
+    var sumCur=cur.reduce(function(a,v){return a+v;},0);
+    var total=unitsGridTotal();
+    if(!total)return;
+    var base;
+    if(cur[0]&&sumCur===cur[0]){
+      // One figure in month 1 and nothing after it: read it as an average
+      // month, which is what unitsGridTotal has already assumed.
+      base=Array(12).fill(1);
+    }else{
+      var allSame=!cur.some(function(v,n){return n>0&&v!==cur[0];});
+      var old=String(f.seasApplied||"").split(",").map(function(x){return parseFloat(x);});
+      var usable=old.length===12&&old.every(function(v){return isFinite(v)&&v>=0;});
+      // A flat year carries no shape whatever the stored note says - "Copy to
+      // all months" wipes the pattern without knowing about it - so the stored
+      // shape is ignored rather than divided out of a year that no longer has it.
+      base=(allSame||!usable)
+        ? cur.slice()
+        : cur.map(function(v,i){return old[i]>0.01?v/old[i]:v;});
+    }
+    var w=shapeForForecast(weights,byPosition,cfMonthNum());
+    var prod=base.map(function(b,i){return (b>0?b:0)*(w[i]>0?w[i]:0);});
+    if(!prod.reduce(function(a,v){return a+v;},0))prod=w.slice();
+    var out=spreadOnShape(total,prod);
+    for(var m=0;m<12;m++)f["monthlyUnitsM"+(m+1)]=String(out[m]);
+    f.monthlyUnits=out.map(function(v,n){return "M"+(n+1)+":"+v;}).join(",");
+    // Remember the shape now baked in so the next one can be layered cleanly.
+    // A shape whose months are all equal carries nothing, so it is recorded as
+    // none - which is what makes "Flat" a reset back to the bare trend.
+    var isFlat=!w.some(function(v){return Math.abs(v-w[0])>1e-9;});
+    f.seasApplied=isFlat?"":w.map(function(v){return Math.round(v*1000)/1000;}).join(",");
+    saveToStorage();refreshLive();
+    setAvgSalesVer(function(v){return v+1;});
+  }
+
+  // Build the twelve months as a climb to the level the owner expects, then
+  // flat. This replaces the year outright rather than redistributing it,
+  // because it is setting the size of the business, not its shape.
+  function applyUnitRamp(){
+    var f=fdRef.current;
+    var full=parseFloat(cleanNum(String(f.rampFull||"")))||0;
+    if(!full)return;
+    var out=rampSeries(full,parseInt(f.rampMonths||"6",10)||6,
+      (function(v){return isFinite(v)?v:20;})(parseFloat(f.rampStart||"20")),
+      String(f.rampCurve||"steady"));
+    for(var m=0;m<12;m++)f["monthlyUnitsM"+(m+1)]=String(out[m]);
+    f.monthlyUnits=out.map(function(v,n){return "M"+(n+1)+":"+v;}).join(",");
+    f.seasApplied="";   // the year was just rebuilt, so no shape is in it
+    saveToStorage();refreshLive();
+    setAvgSalesVer(function(v){return v+1;});
+    track("sales_shape",{shape_kind:"ramp_"+String(f.rampCurve||"steady")});
+  }
+  // The month full sales are reached, named, for the helper's own caption and
+  // for the written plan. Empty while there is nothing to name.
+  function rampReachedLabel(){
+    var f=fdRef.current;
+    var m=Math.max(1,Math.min(12,parseInt(f.rampMonths||"6",10)||6));
+    var m1=cfMonthNum();
+    if(!m1)return "month "+m;
+    return SEAS_LONG[(m1-1+(m-1))%12];
+  }
+
+  // Seasonality is the one thing a flat forecast gets most wrong for a tourism
+  // or hospitality business, and the hardest to guess at from the inside. The
+  // model is asked for multiples of an average month rather than for figures,
+  // so the answer shapes whatever volume the owner has already decided on and
+  // never quietly changes the size of their business.
+  async function suggestSeasonality(){
+    setSeasAiLoad(true);
+    setSeasAi(null);
+    var f=fdRef.current;
+    var m1=cfMonthNum();
+    var order=Array.from({length:12},function(_,k){return SEAS_LONG[((m1||1)-1+k)%12];});
+    var prompt="Give the seasonal pattern of sales for this business across a year.\n\n"+
+      "Business: "+(f.bizName||"this business")+"\n"+
+      "Industry: "+(f.industry||"not specified")+"\n"+
+      "Location(s): "+bizLocation()+"\n"+
+      "What the business does: "+(f.description||f.history||"not specified")+"\n"+
+      "Sells: "+(f.sells||"not specified")+"\n"+
+      "Target customer: "+(f.targetCust||"not specified")+"\n"+
+      "Unit of sale: "+unitMany()+"\n\n"+
+      "Give twelve numbers, one for each month, each a MULTIPLE of an average month: "+
+      "1.0 is an average month, 1.5 is half again as busy, 0.6 is well down. "+
+      "The twelve should average about 1.0 - this is the shape of the year, not the size of the business.\n"+
+      (m1?("The forecast runs "+order[0]+" to "+order[11]+", so give the months in THAT order, starting with "+order[0]+".\n")
+         :"Give the months in calendar order, starting with January.\n")+
+      "Think about the seasons where this business actually trades: in "+bizLocation()+
+      (/new zealand|nz|australia|aotearoa/i.test(bizLocation())?", summer is December to February and winter is June to August.\n":".\n")+
+      "If this business genuinely has no seasonality, say so by giving twelve 1.0s.\n\n"+
+      "Reply in EXACTLY this format and nothing else:\n"+
+      "PATTERN: [12 numbers separated by commas]\n"+
+      "WHY: [one or two short sentences on what drives the pattern]";
+    try{
+      var data=await aiFetch({max_tokens:300,messages:[{role:"user",content:prompt}]});
+      var text=(data.content||[]).map(function(x){return x.text||"";}).join("");
+      var pm=text.match(/PATTERN:\s*\[?([^\n\]]+)/i);
+      var wm=text.match(/WHY:\s*([\s\S]+)/i);
+      var nums=pm?pm[1].split(/[,;]/).map(function(x){
+        return parseFloat(String(x).replace(/[^0-9.\-]/g,""));
+      }).filter(function(v){return isFinite(v)&&v>=0;}):[];
+      // Twelve usable numbers or nothing: a partial pattern would silently
+      // reshape the months it did cover and leave the rest flat.
+      if(nums.length===12){
+        var w=nums.map(function(v){return Math.min(5,Math.max(0,v));});
+        if(w.reduce(function(a,v){return a+v;},0)>0){
+          setSeasAi({w:w,labels:seasLabels(),
+            why:wm?wm[1].trim().replace(/\s+/g," ").slice(0,320):""});
+        }else{
+          setSeasAi({error:"The AI did not return a usable pattern. Try again, or set the months yourself."});
+        }
+      }else{
+        setSeasAi({error:"The AI did not return a usable pattern. Try again, or set the months yourself."});
+      }
+    }catch(e){
+      if(String(e&&e.message)!=="ai locked"){
+        setSeasAi({error:"Could not get a suggestion just now. Try again in a moment."});
+      }
+    }
+    setSeasAiLoad(false);
+  }
+
   // What it takes to open the doors. The forecast already knows the worst of
   // the cash dip, so the AI is given that rather than being asked to guess at
   // it: the figure that matters is the setting-up cost PLUS enough to live
@@ -5383,9 +6290,15 @@ export default function App(){
       "Then add enough working capital to cover the months before the business pays for itself - the hole above, if there is one.\n"+
       "Do not count money already in the bank, or equipment and stock already owned. Do not count the owner's wages beyond what is needed to live while it starts.\n"+
       "Use amounts realistic for "+bizLocation()+" and this industry. One round figure, not a range.\n\n"+
+      ((f.sells||"")==="services"
+        ? "This business sells services, so do NOT suggest any stock - use asset or other.\n" : "")+
+      "\nTag every item so the figures can be put in the right field:\n"+
+      "  asset = equipment, vehicles, machinery, fit-out, computers\n"+
+      "  stock = goods bought in to sell again\n"+
+      "  other = bonds, registrations, insurance, a website, marketing, working capital\n\n"+
       "Reply in EXACTLY this format and nothing else:\n"+
       "AMOUNT: [number only, no currency sign, no commas]\n"+
-      "ITEMS: [3 to 6 items, each as name - amount, separated by semicolons]\n"+
+      "ITEMS: [3 to 6 items, each as name - amount - tag, separated by semicolons]\n"+
       "WHY: [one or two short sentences on what it assumes]";
     try{
       var data=await aiFetch({max_tokens:420,messages:[{role:"user",content:prompt}]});
@@ -5396,7 +6309,15 @@ export default function App(){
       if(am){
         setNcAi({
           amount:Math.round(parseFloat(am[1].replace(/,/g,""))),
-          items:im?im[1].split(";").map(function(x){return x.trim();}).filter(Boolean):[],
+          items:im?im[1].split(";").map(function(x){
+            var t=x.trim(); if(!t)return null;
+            // lazy name but an anchored tail, so "fit-out - 12000 - asset" still splits right
+            var mm=t.match(/^(.*?)\s*[-\u2013\u2014]\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(?:[-\u2013\u2014]\s*(asset|stock|other))?\s*$/i);
+            if(!mm)return {label:t,amount:0,cat:"other"};
+            return {label:mm[1].trim(),
+                    amount:Math.round(parseFloat(mm[2].replace(/,/g,""))||0),
+                    cat:(mm[3]||"other").toLowerCase()};
+          }).filter(Boolean):[],
           why:wm?wm[1].trim():""
         });
       } else {
@@ -6120,7 +7041,7 @@ export default function App(){
           <div style={{flex:"1 1 320px"}}>
             <div style={{fontSize:15,fontWeight:700,color:"#7A5E18",marginBottom:4}}>Not sure where to start?</div>
             <div style={{fontSize:13.5,color:"#5A6C7E",lineHeight:1.55}}>
-              The forecast runs on four figures: what you charge, what it costs you, how many {unitMany()} you sell in month one, and how fast that grows.
+              The forecast runs on four figures: what you charge, what it costs you, how many {unitMany()} you sell{finDetail?" in month one, and how fast that grows":" once you are up to speed, and how many months it takes to get there"}.
               We can suggest a starting set for a business like yours to correct, rather than leaving you a blank page.
               Prices and costs exclude {taxLabel()} &mdash; the forecast adds it separately if you are registered, which you tell us under Tax.
               {goalUnitsYear()>0?(" Your Step 4 goals estimate about "+goalUnitsYear().toLocaleString()+" extra units a year. These four figures are your base trading level, and those goal units are added on top where you switch them on below."):""}
@@ -6143,8 +7064,8 @@ export default function App(){
           </div>
           {row("PRICE","Price per "+unitOne(),cur)}
           {row("COST","Cost per "+unitOne(),cur)}
-          {row("UNITS",cap(unitMany())+" in month 1")}
-          {row("GROWTH","Growth a month","","%")}
+          {row("UNITS",cap(unitMany())+(finDetail?" in month 1":" a month once up to speed"))}
+          {finDetail?row("GROWTH","Growth a month","","%"):row("RAMP","Months to get there")}
           <div style={{display:"flex",gap:12,alignItems:"center",marginTop:14,flexWrap:"wrap"}}>
             <button style={Object.assign({},suggestBtn,{background:"#01236D"})} onClick={applyStartingFigures}>Use these figures</button>
             <button style={{fontFamily:"inherit",fontSize:13.5,color:"#5A6C7E",background:"none",border:"none",cursor:"pointer",textDecoration:"underline",padding:0}}
@@ -6803,19 +7724,19 @@ export default function App(){
                           <option value="">No extra cost</option>
                           {expCats.map(function(ec){return <option key={ec.id} value={ec.id}>{ec.l}</option>;})}
                         </select>
-                        <input style={Object.assign({},inp,{flex:"0 0 130px",textAlign:"right"})} defaultValue={row.amt} placeholder={PEOPLE_CATS[row.id]?"Annual $":"0"} onChange={function(e){setGoalExpFor(gi,row.id,e.target.value);}}/>
-                        {PEOPLE_CATS[row.id]&&(
+                        <input style={Object.assign({},inp,{flex:"0 0 130px",textAlign:"right"})} defaultValue={row.amt} placeholder="Annual $" onChange={function(e){setGoalExpFor(gi,row.id,e.target.value);}}/>
+                        {!!row.id&&(
                           <select style={Object.assign({},sel,{flex:"0 0 150px"})} value={row.start||""} onChange={function(e){setGoalExpFor(gi,row.id,row.amt,e.target.value);}}>
                             <option value="">Starts {monthNameFor(1)}</option>
                             {Array.from({length:11},function(_,k){var m=k+2;return <option key={m} value={String(m)}>Starts {monthNameFor(m)}</option>;})}
                           </select>
                         )}
                       </div>
-                      {PEOPLE_CATS[row.id]&&!!parseFloat(row.amt)&&(
+                      {!!row.id&&!!parseFloat(row.amt)&&(
                         <div style={{fontSize:13,color:"#5A6C7E",marginTop:4}}>
                           {row.start&&parseInt(row.start)>1
-                            ? <span>Paid for {goalExpMonthsFor(row)} of the 12 months &mdash; <strong style={{color:"#01236D"}}>{fmt(goalExpRowCost(row))}</strong> in this forecast</span>
-                            : <span>Full year &mdash; <strong style={{color:"#01236D"}}>{fmt(goalExpRowCost(row))}</strong> in this forecast</span>}
+                            ? <span>{fmt(parseFloat(row.amt)/12)} a month for {goalExpMonthsFor(row)} of the 12 months &mdash; <strong style={{color:"#01236D"}}>{fmt(goalExpRowCost(row))}</strong> in this forecast</span>
+                            : <span>{fmt(parseFloat(row.amt)/12)} a month, full year &mdash; <strong style={{color:"#01236D"}}>{fmt(goalExpRowCost(row))}</strong> in this forecast</span>}
                         </div>
                       )}
                     </div>
@@ -7010,18 +7931,48 @@ export default function App(){
                             </div>
                             {!!(ncAi.items||[]).length&&(
                               <ul style={{margin:"8px 0 0 18px",padding:0,fontSize:12.5,color:"#29384A",lineHeight:1.7}}>
-                                {ncAi.items.map(function(it,i){return <li key={i}>{it}</li>;})}
+                                {ncAi.items.map(function(it,i){
+                                  // Every item says where it lands, including the ones that
+                                  // are not spent on anything - they are the working capital
+                                  // that covers the months before the business pays for itself.
+                                  var svcHere=(fdRef.current.sells||"")==="services";
+                                  var dest=it.cat==="asset"?"equipment"
+                                    :((it.cat==="stock"&&!svcHere)?"stock"
+                                    :"stays in the bank as working capital");
+                                  return (<li key={i}>{it.label}{it.amount?" \u2014 "+fmt(it.amount):""}
+                                    <span style={{color:"#5A6C7E"}}>{" \u2192 "+dest}</span></li>);
+                                })}
                               </ul>
                             )}
                             {!!ncAi.why&&<div style={{fontSize:12.5,color:"#5A6C7E",lineHeight:1.6,marginTop:8}}>{ncAi.why}</div>}
                             <div style={{marginTop:10}}>
                               <button style={Object.assign({},suggestBtn,{background:"#01236D"})}
                                 onClick={function(){
-                                  fdRef.current.needCapital=String(ncAi.amount);
+                                  var f=fdRef.current;
+                                  f.needCapital=String(ncAi.amount);
+                                  // Split the tagged items into the two spend fields. Anything
+                                  // tagged other stays unallocated - it is working capital and
+                                  // setting-up costs, which have no field of their own.
+                                  var svcNow=(f.sells||"")==="services";
+                                  var sum=function(c){return (ncAi.items||[]).reduce(function(a,it){
+                                    return a+(it.cat===c?(it.amount||0):0);},0);};
+                                  var onA=sum("asset"), onS=svcNow?0:sum("stock");
+                                  // Never allocate more than the funding itself.
+                                  if(onA+onS>ncAi.amount&&onA+onS>0){
+                                    var sc=ncAi.amount/(onA+onS);
+                                    onA=Math.round(onA*sc); onS=Math.round(onS*sc);
+                                  }
+                                  // Only fill a field that is empty and not already on a
+                                  // month-by-month grid - a figure already there is theirs.
+                                  var free=function(k){
+                                    return !gridChecks[k]&&!seriesTotal(oneOffSeries(f[k]));
+                                  };
+                                  if(onA&&free("capOnAssets"))f.capOnAssets=String(onA);
+                                  if(onS&&!svcNow&&free("capOnStock"))f.capOnStock=String(onS);
                                   saveToStorage();refreshLive();
                                   setNcVer(function(v){return v+1;});
                                   setNcAi(null);
-                                }}>Use this figure</button>
+                                }}>Use these figures</button>
                             </div>
                           </div>)}
                     </div>
@@ -7104,7 +8055,7 @@ export default function App(){
                     <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
                       <div style={{flex:"1 1 150px",minWidth:0}}>
                         <span style={{fontSize:12,color:"#5A6C7E",display:"block",marginBottom:3}}>Equipment and vehicles</span>
-                        {MoneyField({k:"capOnAssets",ph:"e.g. 20,000",label:"Bought over several months"})}
+                        {MoneyField({k:"capOnAssets",ph:"e.g. 20,000",label:"Bought over several months",inputKey:"capA"+ncVer})}
                       </div>
                       <div style={{flex:"1 1 150px",minWidth:0}}>
                         <span style={{fontSize:12,color:"#5A6C7E",display:"block",marginBottom:3}}>{svc?"Stock \u2014 not needed":"Stock"}</span>
@@ -7112,7 +8063,20 @@ export default function App(){
                           ? <input disabled key="capStock-off"
                               style={Object.assign({},inp,{background:"#F4F6FA",color:"#97A3B4",cursor:"not-allowed"})}
                               defaultValue="" placeholder=""/>
-                          : MoneyField({k:"capOnStock",ph:"e.g. 5,000",label:"Bought over several months"})}
+                          : MoneyField({k:"capOnStock",ph:"e.g. 5,000",label:"Bought over several months",inputKey:"capS"+ncVer})}
+                      </div>
+                      {/* Not a field, because working capital is not something you
+                          buy - it is the part of the funding you do not spend, which
+                          is what carries the business through the months before it
+                          pays for itself. Shown so the three figures visibly add up
+                          to what is being raised. */}
+                      <div style={{flex:"1 1 150px",minWidth:0}}>
+                        <span style={{fontSize:12,color:"#5A6C7E",display:"block",marginBottom:3}}>Working capital</span>
+                        <div style={Object.assign({},inp,{background:"#F4F6FA",
+                          color:left<0?"#B14A38":"#29384A",fontWeight:600,
+                          display:"flex",alignItems:"center"})}>{fmt(left)}</div>
+                        <div style={{fontSize:11,color:"#5A6C7E",marginTop:4,lineHeight:1.45}}>
+                          {left<0?"More than you are raising":"Stays in the bank"}</div>
                       </div>
                     </div>
                     <div style={{fontSize:12,color:left<0?"#B14A38":"#5A6C7E",marginTop:8,lineHeight:1.5}}>
@@ -7120,9 +8084,9 @@ export default function App(){
                         ?("That is "+fmt(-left)+" more than the "+fmt(tot)+" you are raising.")
                         :(onAssets||onStock
                            ?((buyLater?"Bought in the months you have set, so it leaves the bank then. ":"Bought in month 1, so it leaves the bank then. ")
-                             +fmt(left)+" is left as working capital"
+                             +"The rest stays in the bank to cover the months before the business pays for itself"
                              +(onAssets?(buyLater?", and the equipment depreciates from the month it is bought":", and the equipment depreciates from month 1"):"")+".")
-                           :"Anything you do not spend stays in the bank as working capital.")}
+                           :"Anything you do not spend stays in the bank to cover the months before the business pays for itself.")}
                       {loanPart>0&&(fdRef.current.capYears
                         ?(" The "+fmt(loanPart)+" loan is owed "+(drawLater?"as each part is drawn, with interest, and each part repaid over ":"from month 1, with interest, and repaid over ")+fdRef.current.capYears+" year"+(parseFloat(fdRef.current.capYears)>1?"s":"")+".")
                         :" Choose how long the loan runs and the repayments will be worked out for you.")}
@@ -7208,12 +8172,16 @@ export default function App(){
                   <span style={{fontSize:12.5,color:"#5A6C7E",marginBottom:5,display:"block",lineHeight:1.5}}>What your last return left owing, if you are registered. A refund due to you goes in as a negative. This is where the forecast starts its {taxLabel()}, so nothing is taken out of what you are owed or what you owe.</span>
                   <input style={inp} defaultValue={fdRef.current.openGst||""} placeholder="e.g. 2,400" onChange={function(e){fdRef.current.openGst=e.target.value;saveToStorage();refreshLive();}}/>
                 </div>
-                </>)}
                 <div style={{marginBottom:14}}>
-                  <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Money you or investors have put in</div>
-                  <span style={{fontSize:12.5,color:"#5A6C7E",marginBottom:5,display:"block",lineHeight:1.5}}>Share capital or the owner's own money already in the business.</span>
+                  <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>
+                    Money you or investors have put in
+                    <span style={{fontSize:11,fontWeight:600,color:"#5A6C7E",background:"#EAF0F9",
+                      borderRadius:5,padding:"1px 7px",marginLeft:7,letterSpacing:".02em"}}>for the written plan</span>
+                  </div>
+                  <span style={{fontSize:12.5,color:"#5A6C7E",marginBottom:5,display:"block",lineHeight:1.5}}>Share capital or the owner&rsquo;s own money already in the business. This is background for your written plan and does not change the forecast &mdash; money you still need to raise is asked in question 1.</span>
                   <input style={inp} defaultValue={fdRef.current.equity||""} placeholder="e.g. $30,000 from founder Jane Smith" onChange={function(e){fdRef.current.equity=e.target.value;saveToStorage();}}/>
                 </div>
+                </>)}
               </div>
             </div>
             <div style={{marginBottom:14}}/>
@@ -7241,19 +8209,153 @@ export default function App(){
             <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}><input type="checkbox" id="chkMonthlyUnits" checked={!!gridChecks["monthlyUnits"]} onChange={function(){toggleGrid("monthlyUnits");}} style={{width:15,height:15,cursor:"pointer",accentColor:GREEN}}/><label htmlFor="chkMonthlyUnits" style={{fontSize:13,color:"#29384A",cursor:"pointer"}}>Enter monthly amounts</label></div>
             {gridChecks["monthlyUnits"]?(<div>
               <div key={"unitsGrid-"+avgSalesVer}><MonthGrid keyPrefix={"monthlyUnitsM"} storeKey={"monthlyUnits"} fdRef={fdRef} onUpdate={function(){refreshLive();saveToStorage();}} GREEN={GREEN} inp={inp} btnSm={btnSm}/></div>
-              <div style={{display:"flex",gap:8,alignItems:"center",marginTop:6,flexWrap:"wrap"}}>
+              {/* Sales take time to build. A business that has not opened cannot
+                  say "I will be at full capacity by month six" with a month-1
+                  figure and a compounding growth rate - the rate has no ceiling
+                  and puts its biggest jumps at the end of the year. This asks
+                  the question the way an owner actually thinks about it: the
+                  level I expect to reach, and how long it takes. */}
+              {(function(){
+                var f=fdRef.current;
+                var full=parseFloat(cleanNum(String(f.rampFull||"")))||0;
+                var lab={fontSize:12,color:"#5A6C7E",display:"block",marginBottom:3};
+                var sm=Object.assign({},inp,{padding:"6px 8px",fontSize:13,lineHeight:"normal"});
+                var bump=function(){setRampVer(function(v){return v+1;});};
+                return (<div key={"ramp-"+rampVer} style={{marginTop:10,background:"#FCFCFA",border:"1px solid #E3E8F0",borderRadius:10,padding:"12px 13px"}}>
+                  <div style={{fontSize:12.5,fontWeight:600,color:"#01236D",marginBottom:3}}>Sales take time to build</div>
+                  <div style={{fontSize:12,color:"#5A6C7E",marginBottom:9,lineHeight:1.5}}>
+                    {finDetail
+                      ?"For a new product, site or market that has to build from nothing."
+                      :"Your plan says the business is not trading yet, so month 1 is a slow month, not a typical one."}
+                  </div>
+                  <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"flex-end"}}>
+                    <div style={{flex:"1 1 150px",minWidth:0}}>
+                      <span style={lab}>{cap1(unitMany())+" a month once up to speed"}</span>
+                      <input style={sm} defaultValue={f.rampFull||""} placeholder="e.g. 50"
+                        onChange={function(e){fdRef.current.rampFull=e.target.value;saveToStorage();bump();}}/>
+                    </div>
+                    <div style={{flex:"0 1 128px",minWidth:0}}>
+                      <span style={lab}>Up to speed by</span>
+                      <select style={Object.assign({},sm,{cursor:"pointer"})} defaultValue={f.rampMonths||"6"}
+                        onChange={function(e){fdRef.current.rampMonths=e.target.value;saveToStorage();bump();}}>
+                        {[3,4,6,9,12].map(function(n){return <option key={n} value={String(n)}>{"month "+n}</option>;})}
+                      </select>
+                    </div>
+                    <div style={{flex:"0 1 118px",minWidth:0}}>
+                      <span style={lab}>Month 1 starts at</span>
+                      <select style={Object.assign({},sm,{cursor:"pointer"})} defaultValue={f.rampStart||"20"}
+                        onChange={function(e){fdRef.current.rampStart=e.target.value;saveToStorage();bump();}}>
+                        {[0,10,20,30,40,50].map(function(n){return <option key={n} value={String(n)}>{n+"% of full"}</option>;})}
+                      </select>
+                    </div>
+                    <div style={{flex:"0 1 142px",minWidth:0}}>
+                      <span style={lab}>How it climbs</span>
+                      <select style={Object.assign({},sm,{cursor:"pointer"})} defaultValue={f.rampCurve||"steady"}
+                        onChange={function(e){fdRef.current.rampCurve=e.target.value;saveToStorage();bump();}}>
+                        <option value="steady">Steady climb</option>
+                        <option value="slow">Slow at first</option>
+                      </select>
+                    </div>
+                    <button style={Object.assign({},btnSm,{fontSize:11,padding:"6px 10px"},
+                        !full?{opacity:.5,cursor:"not-allowed"}:{})}
+                      disabled={!full}
+                      title={!full?"Enter the level you expect to reach first":""}
+                      onClick={function(){applyUnitRamp();}}>Build the year</button>
+                  </div>
+                  <div style={{fontSize:12,color:"#5A6C7E",marginTop:8,lineHeight:1.5}}>
+                    {full
+                      ?("Fills the twelve months with a climb to "+Math.round(full).toLocaleString()+" "+unitMany()+
+                        " a month by "+rampReachedLabel()+", then holds there. Every month stays editable, and you can put a season over the top of it below.")
+                      :"Enter the level you expect to reach and it will fill the twelve months for you \u2014 climbing, then level."}
+                  </div>
+                </div>);
+              })()}
+              <div style={{display:"flex",gap:8,alignItems:"center",marginTop:10,flexWrap:"wrap"}}>
                 <span style={{fontSize:13,color:"#29384A",flexShrink:0}}>Apply growth %</span>
                 <input id="unitsGrowthInp" style={Object.assign({},inp,{width:52,textAlign:"right",padding:"5px 6px",fontSize:13,lineHeight:"normal"})} placeholder="e.g. 5"/>
                 <button style={Object.assign({},btnSm,{fontSize:11,padding:"5px 10px"})} onClick={function(){
-                  var base=parseFloat(fdRef.current["monthlyUnitsM1"])||0;
                   var pct=parseFloat(document.getElementById("unitsGrowthInp").value)||0;
-                  if(!base||!pct)return;
-                  for(var m=1;m<12;m++){fdRef.current["monthlyUnitsM"+(m+1)]=String(Math.round(base*Math.pow(1+pct/100,m)));}
-                  fdRef.current.monthlyUnits=Array.from({length:12},function(_,n){return "M"+(n+1)+":"+(fdRef.current["monthlyUnitsM"+(n+1)]||fdRef.current["monthlyUnitsM1"]||"0");}).join(",");
+                  if(!pct)return;
+                  var cur=unitsGrid();
+                  // Growth is a trend and seasonality is a shape, and the two have
+                  // to be able to live together. Months that already differ are
+                  // each lifted by the compounding factor for their position, so a
+                  // December peak stays a December peak and grows. This button used
+                  // to rebuild all twelve from month 1, which flattened any pattern
+                  // the owner had typed - so growth and seasonality were a choice
+                  // of one or the other.
+                  var shaped=cur.some(function(v,n){return n>0&&v&&v!==cur[0];});
+                  if(!shaped&&!cur[0])return;
+                  var out=shaped
+                    ? cur.map(function(v,n){return Math.round(v*Math.pow(1+pct/100,n));})
+                    : Array.from({length:12},function(_,n){return Math.round(cur[0]*Math.pow(1+pct/100,n));});
+                  for(var m=0;m<12;m++){fdRef.current["monthlyUnitsM"+(m+1)]=String(out[m]);}
+                  fdRef.current.monthlyUnits=out.map(function(v,n){return "M"+(n+1)+":"+v;}).join(",");
                   refreshLive();saveToStorage();
                   setAvgSalesVer(function(v){return v+1;});
                 }}>Apply growth %</button>
+                <span style={{fontSize:11,color:"#5A6C7E",flex:"1 1 180px",minWidth:0,lineHeight:1.45}}>Compounds month on month. If your months already differ it lifts each one and keeps the pattern.</span>
               </div>
+              {/* Seasonality. The grid has always been the only way to put a
+                  quiet winter or a December peak into the forecast, and it took
+                  twelve figures worked out by hand. These two helpers set the
+                  shape and leave the annual total alone, because a busy month
+                  is paid for by a quiet one. */}
+              <div style={{display:"flex",gap:8,alignItems:"center",marginTop:8,flexWrap:"wrap"}}>
+                <span style={{fontSize:13,color:"#29384A",flexShrink:0}}>Shape the year</span>
+                <select style={Object.assign({},sel,{width:"auto",maxWidth:240,padding:"5px 8px",fontSize:13})}
+                  value={seasPick} onChange={function(e){setSeasPick(e.target.value);}}>
+                  <option value="">Choose a pattern</option>
+                  {SEAS_SHAPES.map(function(sh){return <option key={sh.id} value={sh.id}>{sh.label}</option>;})}
+                </select>
+                <button style={Object.assign({},btnSm,{fontSize:11,padding:"5px 10px"},
+                    (!seasPick||!unitsGridTotal())?{opacity:.5,cursor:"not-allowed"}:{})}
+                  disabled={!seasPick||!unitsGridTotal()}
+                  title={!unitsGridTotal()?"Enter your sales for at least one month first":""}
+                  onClick={function(){
+                    var sh=SEAS_SHAPES.filter(function(x){return x.id===seasPick;})[0];
+                    if(sh){applyUnitShape(sh.w,!!sh.byPosition);track("sales_shape",{shape_kind:sh.id});}
+                  }}>Apply shape</button>
+                <span style={{fontSize:11,color:"#5A6C7E",flex:"1 1 180px",minWidth:0,lineHeight:1.45}}>Keeps your yearly total the same, changes which months it falls in, and keeps any build-up underneath it.</span>
+              </div>
+              <div style={{display:"flex",alignItems:"center",gap:8,marginTop:8,flexWrap:"wrap"}}>
+                <button style={seasAiLoad?suggestBtnBusy:suggestBtn} disabled={seasAiLoad}
+                  onClick={function(){suggestSeasonality();}}>
+                  {seasAiLoad?busyLabel("Working on it\u2026"):"Suggest seasonality with AI"}
+                </button>
+                <span style={{fontSize:11,color:"#29384A",fontStyle:"italic",flex:"1 1 160px",minWidth:0,lineHeight:1.5}}>Remember to fact check AI suggestions and change any month you know better.</span>
+              </div>
+              {!!seasAi&&(
+                <div style={{marginTop:8,background:"#EAF0F9",border:"1px solid #E3E8F0",borderRadius:6,padding:"12px 14px"}}>
+                  {seasAi.error
+                    ?<div style={{fontSize:13,color:"#B14A38",lineHeight:1.55}}>{seasAi.error}</div>
+                    :(<div>
+                        <div style={{fontSize:12.5,color:"#29384A",marginBottom:8,lineHeight:1.5}}>
+                          Suggested shape &mdash; each month against an average month
+                        </div>
+                        <div style={{display:"grid",gridTemplateColumns:"repeat(12,1fr)",gap:3,alignItems:"end"}}>
+                          {seasAi.w.map(function(v,i){
+                            var mx=Math.max.apply(null,seasAi.w)||1;
+                            return (<div key={i} style={{textAlign:"center"}}>
+                              <div style={{fontSize:9,color:"#5A6C7E",marginBottom:2}}>{v.toFixed(1)}</div>
+                              <div style={{height:Math.max(2,Math.round(38*v/mx)),
+                                background:v>=1?"#01236D":"#A9BEDC",borderRadius:"2px 2px 0 0"}}/>
+                              <div style={{fontSize:9,color:"#5A6C7E",marginTop:2}}>{seasAi.labels[i]}</div>
+                            </div>);
+                          })}
+                        </div>
+                        {!!seasAi.why&&<div style={{fontSize:12.5,color:"#5A6C7E",lineHeight:1.6,marginTop:8}}>{seasAi.why}</div>}
+                        <div style={{marginTop:10,display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+                          <button style={Object.assign({},suggestBtn,{background:"#01236D"},
+                              !unitsGridTotal()?{opacity:.5,cursor:"not-allowed"}:{})}
+                            disabled={!unitsGridTotal()}
+                            title={!unitsGridTotal()?"Enter your sales for at least one month first":""}
+                            onClick={function(){applyUnitShape(seasAi.w,true);track("sales_shape",{shape_kind:"ai"});setSeasAi(null);setSeasPick("");}}>Use this pattern</button>
+                          <span style={{fontSize:11,color:"#5A6C7E",lineHeight:1.45}}>Your yearly total stays the same.</span>
+                        </div>
+                      </div>)}
+                </div>
+              )}
             </div>):(<div>
               <input key={"month1Units-"+avgSalesVer} style={inp} defaultValue={fdRef.current.month1Units||""} placeholder="e.g. 50" onChange={function(e){fdRef.current.month1Units=e.target.value;saveToStorage();refreshLive();}}/>
               {/* The forecast has always compounded unit growth on this path -
@@ -7264,12 +8366,19 @@ export default function App(){
                   by the starting-figures helper: invisible once applied, and
                   impossible to change afterwards. */}
               {IncreaseRow("unitGrowth","Growth per month","% a month, compounding. Leave it blank for a flat forecast.")}
+              {/* One figure and a growth rate give an evenly rising year, which
+                  is wrong for anyone with a season. The monthly grid is where
+                  that gets fixed, and nothing here used to say so. */}
+              <div style={{fontSize:12,color:"#5A6C7E",marginTop:6,lineHeight:1.5}}>
+                {finDetail?"Busy and quiet months? ":"Sales building up from nothing, or busy and quiet months? "}Tick <strong style={{fontWeight:600,color:"#29384A"}}>Enter monthly amounts</strong> above, where you can {finDetail?"":"set the level you expect to reach and how long it takes, and "}shape the season.
+              </div>
             </div>)}
             {AnnualTotal({plain:true, value:sumLive(function(r){return r.units;})})}
             <FinWarn show={!!liveRows.length&&sumLive(function(r){return r.units;})===0}>
               No sales have been entered yet, so the forecast shows no revenue. Add your expected monthly sales units above.
             </FinWarn>
-            {GoalApply({totalKey:"goalSalesTotal",applyKey:"goalSalesApply",monthlyKey:"goalSalesMonthly",label:"Add the extra",money:false})}
+            {GoalApply({totalKey:"goalSalesTotal",applyKey:"goalSalesApply",monthlyKey:"goalSalesMonthly",label:"Add the extra",money:false,timing:true})}
+            {SalesStack()}
 
             <div style={{marginBottom:14}}/>
             </>)}
@@ -7539,6 +8648,7 @@ export default function App(){
               </button>
             </div>
             {GoalExpApply()}
+            {ExpenseStack()}
                         </>)}
             {fw("depn")&&(<>
             <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Depreciation and interest</div>

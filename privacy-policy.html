@@ -6,6 +6,17 @@
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
+  gtag('consent','default',{
+    ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied',
+    analytics_storage:'granted'
+  });
+  gtag('consent','default',{
+    ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied',
+    analytics_storage:'denied',
+    region:['GB','CH','IS','LI','NO','AT','BE','BG','HR','CY','CZ','DK','EE','FI',
+            'FR','DE','GR','HU','IE','IT','LV','LT','LU','MT','NL','PL','PT','RO',
+            'SK','SI','ES','SE']
+  });
   gtag('js', new Date());
   gtag('config', 'AW-18115223677');
   // GA4, so funnel events have somewhere to be reported. The Ads tag above
@@ -87,7 +98,7 @@ footer{text-align:center;padding:24px;font-size:13px;color:#5A6C7E;}
     <li>To invite you to our WhatsApp community and business planning seminars</li>
     <li>To process your payment</li>
   </ul>
-  <p>We do not sell your information to anyone. We do not use it for advertising.</p>
+  <p>We do not sell your information to anyone, and we never use what you enter into the app &mdash; your business details, financials, goals or strategy &mdash; for advertising. We do use Google advertising and analytics cookies on our marketing pages to measure our adverts; section&nbsp;5 sets out exactly what that covers and what it does not.</p>
 
   <h2>4. Your business plan data</h2>
   <p>The information you enter into the B-PlanDIY app — your business details, financials, goals and strategy — is saved on your own device in your browser's local storage. We do not keep a copy of it, we cannot browse or retrieve it, and it is not held in any database of ours.</p>
@@ -105,7 +116,11 @@ footer{text-align:center;padding:24px;font-size:13px;color:#5A6C7E;}
   <h2>5. Cookies</h2>
   <p>Our website uses basic cookies to help the site function, and your business plan is saved using your browser's local storage.</p>
 
-  <p>We also use <strong>Google Ads conversion tracking</strong> on this website. If you arrive here from one of our Google adverts, Google may set cookies so that a resulting purchase can be attributed back to that advert. This tells us which adverts are working; it does not tell us who you are. This is an advertising cookie, and it is set by Google rather than by us — Google's use of the information it collects is governed by their own <a href="https://policies.google.com/technologies/partner-sites">privacy terms</a>.</p>
+  <p>We run Google's consent settings with advertising storage, advertising personalisation and ad user data <strong>switched off by default on every page</strong>. For visitors in the UK, the EEA and Switzerland, analytics storage is switched off by default as well, so those visits are measured without cookies.</p>
+
+  <p><strong>The B-PlanDIY app page carries no advertising tag at all.</strong> The page where you enter your figures loads Google Analytics only, so no advertising or remarketing request is made from it.</p>
+
+  <p>On our marketing pages we use <strong>Google Ads conversion tracking</strong>. If you arrive from one of our Google adverts, Google may set cookies so that a resulting purchase can be attributed back to that advert. This tells us which adverts are working; it does not tell us who you are. This is an advertising cookie, and it is set by Google rather than by us — Google's use of the information it collects is governed by their own <a href="https://policies.google.com/technologies/partner-sites">privacy terms</a>.</p>
 
   <p>We also use <strong>Google Analytics</strong> to understand how the website is used. This records which pages are viewed, how far down a page people scroll, whether the demo video is played, and which buttons are pressed &mdash; for example whether someone clicks through to the payment page. It tells us where people lose interest so we can improve the site. It does not tell us who you are: we do not send your name, email address or any information you enter into the app to Google Analytics, and we cannot use it to identify an individual visitor. Google may set cookies to recognise a repeat visit. Google's use of the information it collects is governed by their own <a href="https://policies.google.com/technologies/partner-sites">privacy terms</a>.</p>
 

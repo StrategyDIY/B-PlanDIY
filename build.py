@@ -55,14 +55,34 @@ if logo_data and not logo_data.startswith('data:image'):
 html = """<!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=AW-18115223677"></script>
+<!-- Google tag (gtag.js) - GA4 only.
+     The Google Ads tag (AW-18115223677) is deliberately NOT loaded on the app
+     page. It pulls in remarketing and audience-list requests, and this is the
+     page where people type their financial figures. Conversions are tracked on
+     the purchase pages instead, which is where they happen. -->
 <script>
+  // Consent Mode v2. Advertising storage and personalisation are denied
+  // everywhere by default: nothing on this site needs them to work, and the
+  // app holds people's financial figures. Analytics stays on outside the
+  // UK/EEA/Switzerland; inside it is denied until there is a consent banner,
+  // so those visitors are measured without cookies.
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
+  gtag('consent','default',{
+    ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied',
+    analytics_storage:'granted'
+  });
+  gtag('consent','default',{
+    ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied',
+    analytics_storage:'denied',
+    region:['GB','CH','IS','LI','NO','AT','BE','BG','HR','CY','CZ','DK','EE','FI',
+            'FR','DE','GR','HU','IE','IT','LV','LT','LU','MT','NL','PL','PT','RO',
+            'SK','SI','ES','SE']
+  });
   gtag('js', new Date());
-  gtag('config', 'AW-18115223677');
-  // GA4, so funnel events have somewhere to be reported.
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-367W5EDDEB"></script>
+<script>
   gtag('config', 'G-367W5EDDEB');
 </script>
 <meta charset="UTF-8"/>
@@ -227,9 +247,8 @@ select{border-radius:10px !important;padding:14px 14px !important;}
   .bpd-tip-msg::before{display:none;}
 }
 </style>
-<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js" onerror="console.warn('docx CDN failed')"></script>
-<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" onerror="console.warn('jszip CDN failed')"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="console.warn('xlsx CDN failed')"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js" integrity="sha384-4xaIisuLEy2lo2HkB2C4rEf7v8jbTb2kuogX6TkuEt9feTWKBSFSOzsqNNbV+sKh" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="console.warn('docx CDN failed')"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="console.warn('jszip CDN failed')"></script>
 </head>
 <body>
 <div id="loading"><div class="spinner"></div><div>Loading B-PlanDIY...</div></div>
