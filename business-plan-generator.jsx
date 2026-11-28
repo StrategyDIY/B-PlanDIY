@@ -47,8 +47,13 @@ const expCats=[
 const txCats=[
   {id:"txLoan",l:"Loan transactions",ph:"e.g. 50,000 borrowed (money in), -2,000 repayment (money out)"},
   {id:"txAsset",l:"Asset transactions",ph:"e.g. -15,000 vehicle bought (money out), 4,000 equipment sold (money in)"},
-  {id:"txTaxColl",l:"Tax collected on sales",lfn:function(w){return w+" collected on sales";},auto:true},
-  {id:"txTaxCred",l:"Tax paid on purchases",lfn:function(w){return w+" paid on purchases";},auto:true},
+  // These two are CASH rows: the tax part of money actually banked or actually
+  // paid out. "Collected on sales" read as the return figure - what you charged
+  // and declared - so on the invoice basis, with customers paying a month late,
+  // a month showing 5,000 of sales and nothing in this row looked like an
+  // error. It was not; the label was.
+  {id:"txTaxColl",l:"Tax received from customers",lfn:function(w){return w+" received from customers";},auto:true},
+  {id:"txTaxCred",l:"Tax paid to suppliers",lfn:function(w){return w+" paid to suppliers";},auto:true},
   {id:"txTax",l:"Tax paid",lfn:function(w){return w+" paid";},auto:true},
   {id:"txTaxOther",l:"Tax payments other",ph:"e.g. 2000 income tax refund, -1000 withholding tax payment"},
   {id:"txNeedCap",l:"Funding to start or grow",auto:true},
@@ -5549,7 +5554,7 @@ export default function App(){
       (h.negMonths?("Cash goes NEGATIVE in "+h.negMonths+" month(s), first in "+h.negFirst+"\n"):"Cash never goes negative.\n")+
       "Revenue in the final month is "+h.growth+"% above the first month.\n"+
       (h.beUnits?("Break-even is about "+h.beUnits+" units a month at the current price and cost.\n"):"")+
-      (h.taxRate>0?(h.taxName+": "+m(h.taxColl)+" collected, "+m(h.taxCred)+" paid on purchases, "+m(h.taxPaid)+" remitted within the year. "+
+      (h.taxRate>0?(h.taxName+": "+m(h.taxColl)+" received from customers, "+m(h.taxCred)+" paid to suppliers, "+m(h.taxPaid)+" remitted within the year. "+
         m(h.unremitted)+" of "+h.taxName+" is still sitting in the bank at year end and will fall due after it.\n"):(h.taxName+" is not registered, so no tax is in the forecast.\n"))+
       "Owner drawings in the forecast: "+(h.drawings<0?m(Math.abs(h.drawings))+" over the year":"NONE - the owner takes nothing out all year")+"\n"+
       "Wages/salaries in the forecast: "+(h.wages>0?m(h.wages):"none")+"\n"+
@@ -8132,7 +8137,7 @@ export default function App(){
                 {finDetail&&(<>
                 <div style={{marginBottom:14}}>
                   <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Owed to you on day one</div>
-                  <span style={{fontSize:12.5,color:"#5A6C7E",marginBottom:5,display:"block",lineHeight:1.5}}>Invoices already out that have not been paid. They come in during month 1.</span>
+                  <span style={{fontSize:12.5,color:"#5A6C7E",marginBottom:5,display:"block",lineHeight:1.5}}>Invoices already out that have not been paid. They come in during month 1 &mdash; enter the full amount that will be banked.{taxReg?" That includes "+taxLabel()+": the whole invoice lands in the bank, and the "+taxLabel()+" on it was already in your last return, so the forecast does not charge it again.":""}</span>
                   <input style={inp} defaultValue={fdRef.current.openDebtors||""} placeholder="e.g. 3,000" onChange={function(e){fdRef.current.openDebtors=e.target.value;saveToStorage();refreshLive();}}/>
                 </div>
                 <div style={{marginBottom:14}}>
@@ -8158,7 +8163,7 @@ export default function App(){
                 {finDetail&&(<>
                 <div style={{marginBottom:14}}>
                   <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Owed by you on day one</div>
-                  <span style={{fontSize:12.5,color:"#5A6C7E",marginBottom:5,display:"block",lineHeight:1.5}}>Supplier bills already received and not yet paid. They go out in month 1.</span>
+                  <span style={{fontSize:12.5,color:"#5A6C7E",marginBottom:5,display:"block",lineHeight:1.5}}>Supplier bills already received and not yet paid. They go out in month 1 &mdash; enter the full amount you will pay.{taxReg?" That includes "+taxLabel()+", for the same reason: the credit was already claimed in your last return.":""}</span>
                   <input style={inp} defaultValue={fdRef.current.openCreditors||""} placeholder="e.g. 5,000" onChange={function(e){fdRef.current.openCreditors=e.target.value;saveToStorage();refreshLive();}}/>
                 </div>
                 <div style={{marginBottom:14}}>
@@ -8681,8 +8686,8 @@ export default function App(){
                 // read-only here. A business with no rate sees none of them.
                 var taxTotal=liveRows.reduce(function(s,r){return s+(r.txDetail&&r.txDetail[c.id]||0);},0);
                 if(!taxTotal)return null;
-                var how=c.id==="txTaxColl"?"Charged to customers on your tax-exclusive prices — held until your return is filed"
-                       :c.id==="txTaxCred"?"Paid to suppliers on your tax-exclusive costs — claimed back through your return"
+                var how=c.id==="txTaxColl"?("The "+taxLabel()+" part of money actually banked. Your return is based on what you invoiced, so if customers pay later you will owe "+taxLabel()+" you have not yet received — the difference is sitting in debtors")
+                       :c.id==="txTaxCred"?("The "+taxLabel()+" part of what you actually paid out, on your tax-exclusive costs — claimed back through your return")
                        :c.id==="txNeedCap"?"From what you said you need to start or grow, put in as funding in month 1"
                        :c.id==="txDraw"?"From what you said you need to draw, taken out every month. Not an expense, so profit and the tax on it are unchanged"
                        :"From the Tax rate and payment months above";
@@ -8850,8 +8855,8 @@ export default function App(){
                 })()}{" "}
                 {(function(){
                   // The tax rows are in the forecast, but a balance can be left
-                  // sitting in the bank at year end - collected on sales and not
-                  // yet remitted, or paid on purchases and not yet claimed back.
+                  // sitting in the bank at year end - received from customers and
+                  // not yet remitted, or paid to suppliers and not yet reclaimed.
                   // Either way the closing cash is not all the business's own.
                   if(!taxReg)return null;
                   // The tax account itself, which starts at whatever was owing
