@@ -4748,6 +4748,7 @@ function App(){
         "### "+head+"\n\n"+
         "The rest of the plan is being written separately. Write ONLY the \""+head+"\" block: "+
         "do not describe the business itself, its vision, its goals or its financial position, and do not write the other subsections of section 2.\n"+
+        (first?"":"Do NOT write a ## heading - section 2 is already open. Start at the ### subheading.\n")+
         "Output "+(first?"the ## heading, then ":"")+"the ### "+head+" heading, then prose paragraphs. No bullet points and no further subheadings.\n"+
         body+
         "- If the owner has left notes under Step 2 that belong under "+head+", treat them as part of the brief.\n"+
@@ -4796,6 +4797,10 @@ function App(){
         (first?"## 4. Goals & Achieving Them\n\n":"")+
         mine+"\n\n"+
         "The rest of the plan, and the other goals, are being written separately. Do not repeat the business description, market analysis, vision or financial position, and do not write any goal not listed immediately above.\n"+
+        // Sections 1 and 5 have always said this for their second half. The
+        // goal chunks did not, so the model opened section 4 again partway
+        // through and the finished plan carried two "4. Goals" headings.
+        (first?"":"Do NOT write a ## heading - section 4 is already open. Start at the first ### goal.\n")+
         "- Output "+(first?"the ## heading, then ":"")+"each goal above as its own ### subheading, numbered exactly as given, in the same order.\n"+
         "### Goal N: [short version of the goal]\n"+
         "- Directly under each goal subheading, explain in prose how it will be achieved and what resources it needs, using the HOW and RESOURCES NEEDED supplied for that goal.\n"+
@@ -4934,14 +4939,26 @@ function App(){
       html+="<div style='font-size:13px;color:#5A6C7E'>"+escHtml(dateStr)+"</div>";
       html+="</div>";
       var inList=false;var inOList=false;
+      // A section is written in several requests, and a later chunk sometimes
+      // re-opens the section it is continuing - producing two "4. Goals"
+      // headings with the goals split between them. The prompts now forbid it;
+      // this is the backstop, because one stray heading quietly disfigures the
+      // finished document and the owner has no way to tell it is not theirs.
+      // Matched on the section number, so "4. Goals" is caught as a repeat of
+      // "4. Goals & Achieving Them".
+      var seenSection={};
       text.trim().split("\n").forEach(function(ln){
         ln=ln.replace(/\*\*/g,"").replace(/^---+\s*$/,"");
         var trimmed=ln.trim();
         if(!trimmed)return;
         if(trimmed.startsWith("## ")){
+          var hTxt=trimmed.slice(3).trim();
+          var sKey=((hTxt.match(/^(\d+)\s*\./)||[])[1])||hTxt.toLowerCase();
+          if(seenSection[sKey])return;          // already opened - drop the repeat
+          seenSection[sKey]=true;
           if(inList){html+="</ul>";inList=false;}
           if(inOList){html+="</ol>";inOList=false;}
-          html+="<h2 style='font-size:18px;font-weight:700;color:#01236D;margin:28px 0 10px;padding-bottom:5px;border-bottom:2px solid #EAF0F9'>"+escHtml(trimmed.slice(3))+"</h2>";
+          html+="<h2 style='font-size:18px;font-weight:700;color:#01236D;margin:28px 0 10px;padding-bottom:5px;border-bottom:2px solid #EAF0F9'>"+escHtml(hTxt)+"</h2>";
         } else if(trimmed.startsWith("### ")){
           if(inList){html+="</ul>";inList=false;}
           if(inOList){html+="</ol>";inOList=false;}
