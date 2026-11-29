@@ -1326,7 +1326,15 @@ function CfTable({rows}){
             ].filter(function(x){return rows.some(function(r){return (r[x.k]||0)!==0;});});
             if(!recon.length)return null;
             return (<>
-              <tr><td style={hdr} colSpan={rows.length+2}>Profit to Cash</td></tr>
+              {/* Same qualifier as the Word and Excel versions. The bridge runs
+                  from Net Profit, but with income tax shown it is "Profit after
+                  tax" that sits directly above, and the three views must not
+                  label the same section differently. */}
+              <tr><td style={hdr} colSpan={rows.length+2}>
+                {rows.some(function(r){return (r.incomeTax||0)!==0;})
+                  ?"Profit to Cash (starting from Net Profit, before income tax)"
+                  :"Profit to Cash"}
+              </td></tr>
               {recon.map(function(x){return (<tr key={x.k}>
                 <td style={tdF}>{x.l}</td>
                 {rows.map(function(r){return <td key={r.month} style={td}>{fmt(r[x.k]||0)}</td>;})}
@@ -1341,6 +1349,15 @@ function CfTable({rows}){
           })()}
           <tr><td style={hdr} colSpan={rows.length+2}>Other Transactions</td></tr>
           {txCats.map(function(cat){if(cat.auto&&!rows.some(function(r){return (r.txDetail&&r.txDetail[cat.id])||0;}))return null;return (<tr key={cat.id}><td style={tdF}>{txLabel(cat,rows[0]&&rows[0].taxWord)}</td>{rows.map(function(r){return <td key={r.month} style={td}>{fmt(r.txDetail&&r.txDetail[cat.id]||0)}</td>;})}<td style={Object.assign({},tot,totB)}>{fmt(txTotals[cat.id])}</td></tr>);})}
+          {/* The Word and Excel versions have always totalled this section; the
+              screen listed the lines and went straight on to the Cashflow
+              block, so the one view people actually work in was the one where
+              the section did not add up. */}
+          <tr>
+            <td style={totF}>Total Other Transactions</td>
+            {rows.map(function(r){return <td key={r.month} style={tot}>{fmt(r.otherTx||0)}</td>;})}
+            <td style={Object.assign({},tot,totB)}>{fmt(totals("otherTx"))}</td>
+          </tr>
           <tr><td style={hdr} colSpan={rows.length+2}>Cashflow</td></tr>
           <tr>
             <td style={rows[0].openingBalance<0?hlRF:hlGF}>Opening Balance</td>
