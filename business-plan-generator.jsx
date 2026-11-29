@@ -2334,12 +2334,12 @@ export default function App(){
   function aiLockedNotice(){
     if(aiAccess()==="expired"){
       aiNotify(null,"Your access has run out, so the full AI is switched off. "+
-        "The plan, the forecast and the three free suggestions keep working, and everything you have entered is safe on this device. "+
+        "You can still build and read your forecast on screen, and the three free suggestions keep working. Everything you have entered is safe on this device. "+
         "<a href=\"/verify.html\" style=\"color:#01236D;font-weight:700;\">Enter your email</a> to switch it back on, "+
         "or renew for $29.");
     }else{
       aiNotify(null,"This one is part of the full AI. "+
-        "The plan, the 12-month forecast and three AI suggestions are free and stay free - this button, and Generate Plan, are what the $29 buys. "+
+        "Building your 12-month forecast on screen and three AI suggestions are free and stay free - the downloads, the other suggestions and Generate Plan are what the $29 buys. "+
         "<a href=\"https://buy.stripe.com/7sY5kE6Jo1vP0s9cxcabK00\" style=\"color:#01236D;font-weight:700;\">Unlock the full AI for $29</a>, "+
         "or <a href=\"/verify.html\" style=\"color:#01236D;font-weight:700;\">enter your email</a> if you have already paid.");
     }
@@ -3437,6 +3437,15 @@ export default function App(){
   }
 
   function downloadCashflowExcel(){
+    // The forecast stays on screen for everyone; taking it away as a file is
+    // part of what the $29 buys, alongside the written plan and the Word
+    // document. Checked before anything is built, so a locked user gets the
+    // message rather than a download that silently does nothing.
+    if(!hasAi()){
+      aiLockedNotice();
+      track("ai_locked",{ai_state:aiAccess(),ai_kind:"excel_export"});
+      return;
+    }
     var cfRows=liveRows;
     if(!cfRows||!cfRows.length){alert("No cashflow data to export.");return;}
     var bizName=fdRef.current.bizName||"Business";
