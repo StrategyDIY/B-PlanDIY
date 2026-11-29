@@ -189,6 +189,32 @@ function oneOffSeries(v){
 }
 function seriesTotal(a){ return (a||[]).reduce(function(x,y){return x+(y||0);},0); }
 
+// One set of output rules for every AI suggestion, so they cannot drift apart
+// prompt by prompt. Two faults ran through most of them: markdown headings and
+// **bold** landing in fields that go straight into a Word document, and only a
+// single prompt in the whole app forbidding an invented citation - in the
+// sections a lender is most likely to check.
+//
+// AI_WRITE_RULES is for the prose fields, and loosens any word count already
+// in the prompt: a hard cap either truncates the answer or forces a real
+// figure out of it, and how much there is to say depends on the business.
+// AI_FIGURE_RULES is for the prompts whose replies are parsed, where the
+// layout is load-bearing and must not be relaxed.
+var AI_NO_MARKDOWN=
+  "- No markdown of any kind: no headings or ## marks, no **bold**, no backticks, no tables. "+
+  "Follow exactly the line layout asked for above and nothing fancier - this text goes into a document as you write it.\n";
+var AI_NO_FAKE_SOURCE=
+  "- Use figures you are confident of, and say plainly when one is an estimate - roughly, in the order of. "+
+  "NEVER attach a named source, a report title, a survey or a year to a figure unless you are certain that source "+
+  "really says it. An invented citation is far worse than no citation: give the number on its own instead.\n";
+var AI_WRITE_RULES="\n\nHOW TO WRITE IT (these override anything above that conflicts):\n"+
+  AI_NO_MARKDOWN+
+  "- Any length given above is a guide, not a limit. Let the business decide: say more where there is genuinely "+
+  "more worth saying, and less where there is not. Never stop mid-sentence, and never leave out something that "+
+  "matters in order to hit a word count.\n"+
+  AI_NO_FAKE_SOURCE;
+var AI_FIGURE_RULES="\n\nALSO:\n"+AI_NO_MARKDOWN+AI_NO_FAKE_SOURCE;
+
 // Extra sales from the Step 4 goals, month by month. One function, used by the
 // forecast AND by the read-out in Step 5, so what the screen shows and what the
 // cashflow uses cannot drift apart.
@@ -1165,7 +1191,14 @@ function CfCharts({rows,expCatsData}){
   );
 }
 
-function WhatIf({liveRows,wiRev,wiExp,wiCos,setWiRev,setWiExp,setWiCos,onBreakeven,bkLoading,bkText,onClearBreakeven,suggestBtn,suggestBtnBusy,busyLabel,enteredPrice,enteredCost,unitOne=function(){return "unit";}}){
+// inp and sel are the app's shared input styles. They live inside App, so this
+// component - which does not - can only see them if they are handed in. They
+// are used by the "what if I took someone on" rows, which render only once a
+// person has been added, so a missing style was invisible until the moment
+// someone clicked the button, and then took the whole page down with a
+// ReferenceError. They default to {} so the same mistake can never do worse
+// than render an unstyled box.
+function WhatIf({liveRows,wiRev,wiExp,wiCos,setWiRev,setWiExp,setWiCos,onBreakeven,bkLoading,bkText,onClearBreakeven,suggestBtn,suggestBtnBusy,busyLabel,enteredPrice,enteredCost,inp={},sel={},recalc=null,unitOne=function(){return "unit";}}){
   if(!liveRows||!liveRows.length)return null;
   var wiUnitsState=useState(0);var wiUnits=wiUnitsState[0];var setWiUnits=wiUnitsState[1];
   var wiPriceState=useState(0);var wiPrice=wiPriceState[0];var setWiPrice=wiPriceState[1];
@@ -1197,40 +1230,56 @@ function WhatIf({liveRows,wiRev,wiExp,wiCos,setWiRev,setWiExp,setWiCos,onBreakev
   });
   var wiHireTotal=wiHireMonthly.reduce(function(s,v){return s+v;},0);
 
-  var wiAccTax=0;
-  const adj=liveRows.map(function(r,ri){
-    var units=Math.round((r.units||0)*(1+wiUnits/100));
-    var price=(r.units>0?(r.revProducts/r.units):0)+wiPrice;
-    var cost=(r.units>0?(r.cogs/r.units):0)+wiCostU;
-    if(price<0)price=0;
-    if(cost<0)cost=0;
-    var rev=Math.round(units*price)+(r.revOther||0);
-    var cogs=Math.round(units*cost);
-    var gp=rev-cogs;
-    var exp=Math.round(r.totalExpenses+wiTeam+wiTotalExp+(wiHireMonthly[ri]||0));
-    if(exp<0)exp=0;
-    var np=gp-exp;
-    // Tax has to be recomputed, not inherited. It used to carry over from the
-    // baseline inside otherTx, so doubling Units Sold doubled the revenue and
-    // left the tax where it was - overstating cash in exactly the scenario
-    // someone runs to decide whether growth is affordable.
-    var rate=r.taxRate||0;
-    var wages=((r.expDetail&&r.expDetail.xTeam)||0)+wiTeam+(wiHireMonthly[ri]||0);
-    var taxOnSales=Math.round(Math.round(units*price)*rate/100);
-    var taxOnInputs=r.salesTaxMode?0:Math.round((cogs+exp-wages)*rate/100);
-    var monthTax=taxOnSales-taxOnInputs;
-    var calcTax=r.isTaxPayMonth?wiAccTax:0;
-    if(r.isTaxPayMonth)wiAccTax=0;
-    wiAccTax+=monthTax;
-    var oldTax=((r.txDetail&&r.txDetail.txTaxColl)||0)+((r.txDetail&&r.txDetail.txTaxCred)||0)+((r.txDetail&&r.txDetail.txTax)||0);
-    var otherTxAdj=(r.otherTx||0)-oldTax+taxOnSales-taxOnInputs-calcTax;
-    return Object.assign({},r,{revenue:rev,cogs:cogs,grossProfit:gp,totalExpenses:exp,netProfit:np,otherTx:otherTxAdj});
-  });
-  // The real forecast is bal = bal + netProfit + otherTx. Leaving otherTx out
-  // meant the adjusted closing balance never matched the baseline, even with
-  // every slider at zero - loans, asset purchases, tax and drawings were lost.
-  var cb=liveRows[0].openingBalance||0;
-  adj.forEach(function(r){cb+=r.netProfit+(r.otherTx||0);r.closingBalance=cb;});
+  // Everything the sliders change is expressed as an ADJUSTED PLAN and run
+  // back through calcCashflow, rather than re-derived from the baseline rows
+  // here. The old code accumulated NET PROFIT and called it the bank balance.
+  // Profit is accrual and the bank is cash, so the closing balance was out by
+  // depreciation, debtors, creditors, stock and any gain on sale - $8,871 on
+  // the equipment-and-a-loan scenario with every slider still at zero. Running
+  // the real engine also means tax, working capital and loan interest respond
+  // to the scenario instead of being carried over or hand-rolled beside it.
+  function wiSeries(fn){
+    return liveRows.map(function(r,i){return "M"+(i+1)+":"+fn(r,i);}).join(",");
+  }
+  var wiPlan=(function(){
+    var ov={};
+    // Units already include whatever the Step 4 goals add. Price and cost are
+    // taken back out of the baseline revenue rather than read from the entered
+    // fields, so that at zero the adjusted plan reproduces the baseline to the
+    // dollar instead of drifting by the rounding in a displayed average.
+    ov.monthlyUnits=wiSeries(function(r){
+      return Math.round((r.units||0)*(1+wiUnits/100));});
+    ov.avgPrice=wiSeries(function(r){
+      return Math.max(0,(r.units>0?(r.revProducts/r.units):0)+wiPrice).toFixed(6);});
+    ov.avgCost=wiSeries(function(r){
+      return Math.max(0,(r.units>0?(r.cogs/r.units):0)+wiCostU).toFixed(6);});
+    // Each expense category is pinned to what the baseline actually charged,
+    // with the scenario's extra wages and extra costs added on top. xDepn and
+    // xInterest are pinned too and are simply ignored in the months the
+    // forecast is working them out for itself.
+    expCats.forEach(function(c){
+      ov[c.id]=wiSeries(function(r,i){
+        var v=(r.expDetail&&r.expDetail[c.id])||0;
+        if(c.id==="xTeam")v+=wiTeam+(wiHireMonthly[i]||0);
+        if(c.id==="xOtherExp"){
+          // The Total Expenses slider is a change to the month as a whole, so
+          // it is parked in Other expenses - but never so far below zero that
+          // the month would spend a negative amount.
+          var tot=(r.totalExpenses||0)+wiTeam+(wiHireMonthly[i]||0);
+          v+=(tot+wiTotalExp<0)?-tot:wiTotalExp;
+        }
+        return Math.round(v);
+      });
+    });
+    // The Step 4 carry-overs are already inside those series, so they are
+    // switched off here or they would be counted a second time.
+    ov.goalSalesApply="0";
+    ov.goalExpApply="0";
+    return ov;
+  })();
+  // Falling back to the baseline leaves the sliders inert rather than taking
+  // the page down, if this is ever rendered without the recalc hook.
+  const adj=(typeof recalc==="function"&&recalc(wiPlan))||liveRows;
 
   const sl={WebkitAppearance:"none",appearance:"none",width:"100%",height:4,borderRadius:2,background:"#E3E8F0",outline:"none",cursor:"pointer",accentColor:GREEN};
 
@@ -1293,6 +1342,12 @@ function WhatIf({liveRows,wiRev,wiExp,wiCos,setWiRev,setWiExp,setWiCos,onBreakev
             <div style={{fontSize:11,color:"#5A6C7E",marginTop:2}}>Baseline: {fmt(item.base)}</div>
           </div>);
         })}
+      </div>
+      {/* The breakeven card used to sit inside the sticky row above. Once the
+          AI answer landed the sticky block grew taller than the window, pinned
+          itself to the top and there was no way to scroll down to the sliders.
+          Only the two headline figures belong up there - they are what you
+          watch while dragging a slider. This grows, so it sits in the page. */}
         {(function(){
         // Breakeven is arithmetic, so it is worked out here rather than asked
         // for. The AI is used for how to get there, not for the number itself.
@@ -1306,7 +1361,7 @@ function WhatIf({liveRows,wiRev,wiExp,wiCos,setWiRev,setWiExp,setWiCos,onBreakev
         var contrib=price-cost;
         var beUnits=contrib>0?Math.ceil(tExp/contrib):null;
         return (
-          <div style={{flex:"1 1 260px",minWidth:240,border:"1px solid #E3E8F0",borderRadius:12,padding:"12px 16px",background:"#FCFCFA"}}>
+          <div style={{border:"1px solid #E3E8F0",borderRadius:12,padding:"12px 16px",marginBottom:20,background:"#FCFCFA"}}>
             <div style={{fontSize:13,fontWeight:700,color:"#01236D",marginBottom:8}}>Breakeven</div>
             {contrib>0?(
               <div style={{fontSize:13,color:"#29384A",lineHeight:1.6,marginBottom:10}}>
@@ -1319,7 +1374,10 @@ function WhatIf({liveRows,wiRev,wiExp,wiCos,setWiRev,setWiExp,setWiCos,onBreakev
               </div>
             )}
             <button style={bkLoading?suggestBtnBusy:suggestBtn} onClick={onBreakeven} disabled={bkLoading}>
-              {bkLoading?busyLabel("Working on it\u2026"):"How would I break even?"}
+              {bkLoading?busyLabel("Working on it\u2026")
+                :(contrib>0&&beUnits!==null&&tUnits>=beUnits
+                   ?"How much room do I have?"
+                   :"How would I break even?")}
             </button>
             {!!bkText&&(
               <div style={{marginTop:10,background:"#fff",border:"1px solid #E3E8F0",borderRadius:6,padding:"12px 14px"}}>
@@ -1331,7 +1389,6 @@ function WhatIf({liveRows,wiRev,wiExp,wiCos,setWiRev,setWiExp,setWiCos,onBreakev
           </div>
         );
         })()}
-      </div>
       <div style={{border:"1px solid #E3E8F0",borderRadius:12,padding:"14px 16px",marginBottom:20,background:"#FCFCFA"}}>
         <div style={{fontSize:13,fontWeight:700,color:"#01236D",marginBottom:4}}>What if I took someone on?</div>
         <div style={{fontSize:13,color:"#5A6C7E",marginBottom:10,lineHeight:1.5}}>
@@ -2659,7 +2716,8 @@ export default function App(){
         "Opportunities: "+(fdRef.current.swotO||"")+"\n"+
         "Threats: "+(fdRef.current.swotT||"");
       prompt+=revisionNote(mode,goals.filter(Boolean).join("\n"),note);
-      var data=await aiFetch({max_tokens:400,messages:[{role:"user",content:prompt}]});
+      prompt+=AI_WRITE_RULES;
+      var data=await aiFetch({max_tokens:700,messages:[{role:"user",content:prompt}]});
       var text=data.content.map(function(x){return x.text||"";}).join("").trim();
       var lines=text.split("\n").filter(function(l){return l.trim();}).slice(0,5);
       var newGoals=goals.map(function(g,i){return g||(lines[i]||"");});
@@ -2675,7 +2733,8 @@ export default function App(){
     var prompt="Write a SWOT analysis for this business. Return ONLY the four sections in this exact format:\nStrengths: [3-4 points, comma separated]\nWeaknesses: [3-4 points, comma separated]\nOpportunities: [3-4 points, comma separated]\nThreats: [3-4 points, comma separated]\n\nBusiness: "+(fdRef.current.bizName||"")+" - "+(fdRef.current.description||fdRef.current.history||"")+"\nProblem solved / gap in the market: "+(fdRef.current.problem||"not specified")+"\nIndustry: "+(fdRef.current.industry||"")+"\nStage: "+(fdRef.current.stage||"")+"\nTeam: "+(fdRef.current.team||"")+"\nCompetitors: "+(fdRef.current.competitors||"")+"\nTarget market: "+(fdRef.current.targetCust||"")+"\nPosition statement: "+(fdRef.current.position||"not specified");
     prompt+=revisionNote(mode,["Strengths: "+(fdRef.current.swotS||""),"Weaknesses: "+(fdRef.current.swotW||""),"Opportunities: "+(fdRef.current.swotO||""),"Threats: "+(fdRef.current.swotT||"")].join("\n"),note);
     try{
-      var data=await aiFetch({max_tokens:500,messages:[{role:"user",content:prompt}]});
+      prompt+=AI_WRITE_RULES;
+      var data=await aiFetch({max_tokens:900,messages:[{role:"user",content:prompt}]});
       var text=data.content.map(function(x){return x.text||"";}).join("").trim();
       var sMatch=text.match(/Strengths:\s*(.+)/i);
       var wMatch=text.match(/Weaknesses:\s*(.+)/i);
@@ -2821,7 +2880,23 @@ export default function App(){
       }).join("; ")||"none entered";
 
     var contribution=price-unitCost;
-    var prompt="This business has a 12-month forecast that "+(np>=0?"makes a profit":"does not break even")+". Explain in practical terms how it could reach breakeven or improve, using the figures below.\n\n"+
+    // Worked out exactly as the Breakeven card on screen does, so the question
+    // asked matches the number the owner is looking at.
+    var beUnits=contribution>0?Math.ceil(exp/contribution):null;
+    var above=beUnits!==null&&units>=beUnits;
+    // A business already past breakeven does not need telling how to reach it.
+    // Asked the old question it got the standard sell-more-spend-less answer,
+    // which is noise when the forecast already works. The useful question
+    // there is the opposite one: how much room is there before it stops
+    // working.
+    var headUnits=above?Math.round(units-beUnits):0;
+    var headPct=above&&units>0?Math.round((units-beUnits)/units*100):0;
+    var prompt=(above
+      ?("This business has a 12-month forecast that already breaks even and makes a profit. "+
+        "Do NOT suggest ways to reach breakeven and do NOT give generic advice about selling more or cutting costs. "+
+        "Explain how much room it has before it stops breaking even, and where that room is thin, using the figures below.\n\n")
+      :("This business has a 12-month forecast that does not break even. "+
+        "Explain in practical terms how it could reach breakeven, using the figures below.\n\n"))+
       "Business: "+(fdRef.current.bizName||"")+" in "+(fdRef.current.industry||"")+"\n"+
       "12-MONTH FORECAST\n"+
       "Revenue: $"+Math.round(rev).toLocaleString()+"\n"+
@@ -2834,11 +2909,23 @@ export default function App(){
       "Contribution per unit: $"+contribution.toFixed(2)+"\n"+
       "Closing bank balance: $"+Math.round(closing).toLocaleString()+"\n"+
       "Lowest bank balance: $"+Math.round(lowV).toLocaleString()+" in "+(low.month||"")+"\n"+
-      "Largest expense lines: "+top+"\n\n"+
-      "Give 3 or 4 specific options, each on its own line starting with a dash. Every option must contain a real number worked out from the figures above - for example how many more units, what price rise, or which cost to cut and by how much.\n"+
-      "Where the contribution per unit is zero or negative, say so plainly first, because no volume of sales will reach breakeven until that is fixed.\n"+
+      "Largest expense lines: "+top+"\n"+
+      (beUnits!==null?("Breakeven volume: "+beUnits.toLocaleString()+" units a year.\n"):"")+
+      (above?("Sales could fall by "+headUnits.toLocaleString()+" units ("+headPct+"%) before this business stops breaking even.\n"+
+              "Expenses could rise by $"+Math.round(np).toLocaleString()+" a year before the same thing happens.\n"):"")+
+      "\n"+
+      (above
+        ?("Give 3 or 4 short points, each on its own line starting with a dash, every one carrying a real number from the figures above:\n"+
+          "- how far sales could fall, in units and in percent, before it stops breaking even\n"+
+          "- how much costs could rise before the same happens\n"+
+          "- what the lowest bank balance month means for whether the profit is actually available\n"+
+          "- the one figure in this forecast that would hurt most if it moved the wrong way, and by how much it could move\n"+
+          "Say plainly if the margin of safety is thin. Do not congratulate, and do not suggest growth.\n")
+        :("Give 3 or 4 specific options, each on its own line starting with a dash. Every option must contain a real number worked out from the figures above - for example how many more units, what price rise, or which cost to cut and by how much.\n"+
+          "Where the contribution per unit is zero or negative, say so plainly first, because no volume of sales will reach breakeven until that is fixed.\n"))+
       "Be realistic for a small business in "+bizLocation()+". No preamble, no closing summary, under 160 words.";
     try{
+      prompt+=AI_FIGURE_RULES;
       var data=await aiFetch({max_tokens:400,messages:[{role:"user",content:prompt}]});
       if(data.content)setBkText(data.content.map(function(x){return x.text||"";}).join("").trim());
     }catch(e){ setBkText("Could not get suggestions just now. Please try again."); }
@@ -2895,6 +2982,7 @@ export default function App(){
       "Reply with ONLY one line per goal, in exactly this form and nothing else:\n"+
       "GOAL N: cost=2 start=4 build=3 | [max 12 words on why]";
     try{
+      prompt+=AI_FIGURE_RULES;
       var data=await aiFetch({max_tokens:300,messages:[{role:"user",content:prompt}]});
       var text=(data.content||[]).map(function(x){return x.text||"";}).join("");
       var map=goalSalesMap(), emap=goalExpMap(), hits=0, chits=0, whys=[];
@@ -2956,6 +3044,7 @@ export default function App(){
       "Reply with ONLY one line per goal in the form Goal N = units, digits only, no words, no commas.\n"+
       "Example:\nGoal 1 = 180\nGoal 2 = 0\nGoal 3 = 60\n\nThe goals are:\n"+list;
     try{
+      prompt+=AI_FIGURE_RULES;
       var data=await aiFetch({max_tokens:200,messages:[{role:"user",content:prompt}]});
       if(data.content){
         var text=data.content.map(function(x){return x.text||"";}).join("");
@@ -2966,7 +3055,12 @@ export default function App(){
           var gi=parseInt(m[1])-1;
           if(gi>=0&&gi<6&&goals[gi])map[gi]=m[2].replace(/,/g,"");
         });
-        if(Object.keys(map).length)writeGoalSales(map,true);
+        if(Object.keys(map).length){
+          // Remembered so the health check knows these came from us. It used
+          // to read our own suggestion back and call the growth extraordinary.
+          fdRef.current.goalSalesFromAI="1";
+          writeGoalSales(map,true);
+        }
       }
     }catch(e){}
     setGsLoading(false);
@@ -2989,6 +3083,7 @@ export default function App(){
       "Reply with ONLY one line per goal in the form Goal N = Category = amount. Digits only for the amount, no dollar sign, no commas.\n"+
       "Example:\nGoal 1 = Marketing = 6000\nGoal 2 = None = 0\nGoal 3 = Team = 12000\n\nThe goals are:\n"+list;
     try{
+      prompt+=AI_FIGURE_RULES;
       var data=await aiFetch({max_tokens:250,messages:[{role:"user",content:prompt}]});
       if(data.content){
         var text=data.content.map(function(x){return x.text||"";}).join("");
@@ -3015,13 +3110,37 @@ export default function App(){
     setMsLoading(true);
     (function(){var was=fdRef.current.marketSize||"";stashAI("ms",function(){fdRef.current.marketSize=was;saveToStorage();setMsVersion(function(v){return v+1;});});})();
     setMsVersion(function(v){return v+1;});
-    var prompt="Provide a brief market size estimate (2-3 sentences, include numbers/sources where possible) for:\n"+
+    // This asked for "2-3 sentences, include numbers/sources where possible"
+    // on a 300-token cap, and got six sentences, a markdown heading and two
+    // invented-looking citations - cut off mid-word. Three separate faults:
+    // a length the model ignored, markdown going straight into a document,
+    // and an open invitation to credit a figure to a report that may not
+    // exist, in the one section a lender is most likely to check.
+    var prompt="Write the market size section of this business's plan.\n\n"+
       "Business: "+(fdRef.current.bizName||"")+" in "+(fdRef.current.industry||"")+"\n"+
       "Location: "+(fdRef.current.locations||"")+"\n"+
-      "Target customer: "+(fdRef.current.targetCust||"");
+      "Target customer: "+(fdRef.current.targetCust||"")+"\n"+
+      (fdRef.current.description?("What the business does: "+fdRef.current.description+"\n"):"")+
+      (fdRef.current.sells?("Sells: "+fdRef.current.sells+"\n"):"")+
+      "\nWork from the catchment inwards: how many people or businesses are in the area it serves, "+
+      "how big the market for what it sells is, and what share of that an operation of this size could "+
+      "realistically reach. Be realistic for a small operator rather than quoting the whole industry.\n"+
+      "Length: as long as it needs to be and no longer. A market you can put real figures behind deserves "+
+      "more than one you cannot, so let the business and the market decide. Do not pad to fill space, and "+
+      "do not drop a figure that matters in order to be brief. Past about 250 words you are padding.\n"+
+      "Plain prose in full sentences. No headings, no bullet points, no bold, no markdown of any kind - "+
+      "this text goes straight into a document.\n"+
+      "Use figures you are confident of, and say plainly when one is an estimate - roughly, in the order of, "+
+      "somewhere near. NEVER attach a named source, a report title, a survey or a year to a figure unless "+
+      "you are certain that source really says it. An invented citation is far worse than no citation, and "+
+      "this is the section a lender checks. Give the number on its own rather than crediting it to something "+
+      "you are not sure of.";
     prompt+=revisionNote(mode,fdRef.current.marketSize,note);
     try{
-      var data=await aiFetch({max_tokens:300,messages:[{role:"user",content:prompt}]},"marketSize");
+      // Generous, because the length is now the model's judgement rather than
+      // a sentence count. It caps runaway output; it does not spend anything
+      // a shorter answer would not.
+      var data=await aiFetch({max_tokens:900,messages:[{role:"user",content:prompt}]},"marketSize");
       var text=data.content.map(function(x){return x.text||"";}).join("").trim();
       fdRef.current.marketSize=text;
       saveToStorage();
@@ -3052,7 +3171,8 @@ export default function App(){
       "- Realistic for a small business in "+bizLocation()+". Plain prose, no bullet points, no headings, no preamble. Under 120 words.";
     prompt+=revisionNote(mode,fdRef.current.targetCust,note);
     try{
-      var data=await aiFetch({max_tokens:400,messages:[{role:"user",content:prompt}]},"targetCust");
+      prompt+=AI_WRITE_RULES;
+      var data=await aiFetch({max_tokens:600,messages:[{role:"user",content:prompt}]},"targetCust");
       var text=data.content.map(function(x){return x.text||"";}).join("").trim();
       fdRef.current.targetCust=text;
       saveToStorage();
@@ -3091,7 +3211,8 @@ export default function App(){
       "- One sentence. No preamble, no quotation marks, no heading. Under 40 words.";
     prompt+=revisionNote(mode,fdRef.current.vision,note);
     try{
-      var data=await aiFetch({max_tokens:200,messages:[{role:"user",content:prompt}]});
+      prompt+=AI_WRITE_RULES;
+      var data=await aiFetch({max_tokens:500,messages:[{role:"user",content:prompt}]});
       var text=data.content.map(function(x){return x.text||"";}).join("").trim();
       fdRef.current.vision=text;
       saveToStorage();
@@ -3122,7 +3243,8 @@ export default function App(){
       "- No preamble, no heading, no bullet characters, no numbering. Under 70 words in total.";
     prompt+=revisionNote(mode,fdRef.current.values,note);
     try{
-      var data=await aiFetch({max_tokens:300,messages:[{role:"user",content:prompt}]});
+      prompt+=AI_WRITE_RULES;
+      var data=await aiFetch({max_tokens:500,messages:[{role:"user",content:prompt}]});
       var text=data.content.map(function(x){return x.text||"";}).join("").trim();
       fdRef.current.values=text;
       saveToStorage();
@@ -3156,7 +3278,8 @@ export default function App(){
       "- Realistic for a small business in "+bizLocation()+". Plain prose, no bullet points, no headings, no preamble. Under 120 words.";
     prompt+=revisionNote(mode,fdRef.current.advantage,note);
     try{
-      var data=await aiFetch({max_tokens:400,messages:[{role:"user",content:prompt}]});
+      prompt+=AI_WRITE_RULES;
+      var data=await aiFetch({max_tokens:600,messages:[{role:"user",content:prompt}]});
       var text=data.content.map(function(x){return x.text||"";}).join("").trim();
       fdRef.current.advantage=text;
       saveToStorage();
@@ -3191,7 +3314,8 @@ export default function App(){
       "- Plain prose, no bullet points, no headings, no preamble. Keep the whole answer under 180 words.";
     prompt+=revisionNote(mode,fdRef.current.competitors,note);
     try{
-      var data=await aiFetch({max_tokens:450,messages:[{role:"user",content:prompt}]});
+      prompt+=AI_WRITE_RULES;
+      var data=await aiFetch({max_tokens:700,messages:[{role:"user",content:prompt}]});
       var text=data.content.map(function(x){return x.text||"";}).join("").trim();
       fdRef.current.competitors=text;
       saveToStorage();
@@ -3209,7 +3333,8 @@ export default function App(){
     var prompt="Based ONLY on the following competitors already identified, summarise their key strengths and weaknesses. Do not introduce any other competitors.\n\nCompetitors:\n"+comps+"\n\nFormat each as '[Competitor name]: Strengths - ... Weaknesses - ...' Keep it concise.";
     prompt+=revisionNote(mode,fdRef.current.compStrWeakness,note);
     try{
-      var data=await aiFetch({max_tokens:400,messages:[{role:"user",content:prompt}]});
+      prompt+=AI_WRITE_RULES;
+      var data=await aiFetch({max_tokens:700,messages:[{role:"user",content:prompt}]});
       var text=data.content.map(function(x){return x.text||"";}).join("").trim();
       fdRef.current.compStrWeakness=text;
       saveToStorage();
@@ -3224,7 +3349,8 @@ export default function App(){
     var prompt="For this specific business goal, suggest:\n1. How to achieve it (2-3 concrete action steps, 1-2 sentences)\n2. Resources needed (people, tools, budget - 1-2 sentences)\n\nBusiness: "+(fdRef.current.bizName||"")+" - "+(fdRef.current.description||fdRef.current.history||"")+"\nProblem solved / gap in the market: "+(fdRef.current.problem||"not specified")+"\nIndustry: "+(fdRef.current.industry||"")+"\nPosition statement: "+(fdRef.current.position||"not specified")+"\nGoal: "+(goals[i]||"")+"\n\nReturn in this exact format:\nHow: [your suggestion]\nResources: [your suggestion]";
     prompt+=revisionNote(mode,["How: "+(fdRef.current["goalHow"+(i+1)]||""),"Resources: "+(fdRef.current["goalRes"+(i+1)]||"")].join("\n"),note);
     try{
-      var data=await aiFetch({max_tokens:300,messages:[{role:"user",content:prompt}]});
+      prompt+=AI_WRITE_RULES;
+      var data=await aiFetch({max_tokens:600,messages:[{role:"user",content:prompt}]});
       var text=data.content.map(function(x){return x.text||"";}).join("").trim();
       var howMatch=text.match(/How:\s*([\s\S]+?)(?:\nResources:|$)/);
       var resMatch=text.match(/Resources:\s*([\s\S]+?)$/);
@@ -3478,7 +3604,9 @@ export default function App(){
           {k:"rcExpTiming",    l:"Timing: running costs not yet paid"}
         ].filter(function(x){return cfRows.some(function(r){return (r[x.k]||0)!==0;});});
         if(!recon.length)return;
-        data.push(sr("PROFIT TO CASH"));
+        data.push(sr(cfRows.some(function(r){return (r.incomeTax||0)!==0;})
+          ?"PROFIT TO CASH (STARTING FROM NET PROFIT, BEFORE INCOME TAX)"
+          :"PROFIT TO CASH"));
         recon.forEach(function(x){
           data.push(dr(x.l,cfRows.map(function(r){return r[x.k]||0;})));
         });
@@ -3994,6 +4122,28 @@ export default function App(){
           tblRows.push(mr("Income tax (estimated)",cfRows.map(function(r){return -(r.incomeTax||0);}),false));
           tblRows.push(mrk("Profit after tax","profitAfterTax",true));
         }
+        // Profit to cash. The Word table went straight from Net Profit to Other
+        // Transactions to Net Cashflow with nothing in between, so the two
+        // could not be reconciled on the page - the depreciation add-back and
+        // the timing differences were simply missing. The Excel export and the
+        // on-screen table have carried this section all along; the document a
+        // bank actually reads did not. Same rows, same labels, same order.
+        (function(){
+          var recon=[
+            {k:"depreciation",   l:"Add back depreciation (not paid to anyone)"},
+            {k:"rcGainSale",     l:"Take out the gain or loss on sale (the money is in Asset transactions)"},
+            {k:"interestNonCash",l:"Add back interest (already in your loan repayment)"},
+            {k:"rcDebtors",      l:"Timing: sales not yet collected"},
+            {k:"rcStockCred",    l:"Timing: stock bought and suppliers paid"},
+            {k:"rcExpTiming",    l:"Timing: running costs not yet paid"}
+          ].filter(function(x){return cfRows.some(function(r){return (r[x.k]||0)!==0;});});
+          if(!recon.length)return;
+          tblRows.push(mhr(cfRows.some(function(r){return (r.incomeTax||0)!==0;})
+            ?"Profit to Cash (starting from Net Profit, before income tax)"
+            :"Profit to Cash"));
+          recon.forEach(function(x){ tblRows.push(mrk(x.l,x.k,false)); });
+          tblRows.push(mrk("Cash from trading","cashFromTrading",true));
+        })();
         tblRows.push(mhr("Other Transactions"));
         txCats.forEach(function(c){var vs=cfRows.map(function(r){return r.txDetail&&r.txDetail[c.id]||0;});if(vs.some(function(v){return v!==0;}))tblRows.push(mr(txLabel(c,cfRows[0]&&cfRows[0].taxWord),cfRows.map(function(r){return r.txDetail&&r.txDetail[c.id]||0;}),false));});
         tblRows.push(mrk("Total Other Transactions","otherTx",true));
@@ -4179,6 +4329,40 @@ export default function App(){
       if(tTax)monthlyText+=" Estimated income tax on that profit is $"+Math.round(tTax)+
         ", leaving profit after tax of $"+Math.round(tProf-tTax)+
         ". Treat the income tax figure as an estimate only.";
+
+      // What the business OWNS, at both ends of the forecast. The model was
+      // given the day-one value of the equipment and nothing else, so it
+      // reported that as what the business holds - while the cashflow showed
+      // the written-down figure after a year of depreciation and any sales.
+      // Two different, both correct numbers, and no way for the model to know
+      // the second one existed. Stock had exactly the same gap.
+      var lastRow=mRows[mRows.length-1];
+      var openGear=needOneOff(f.openAssets), closeGear=Math.round(lastRow.assetBase||0);
+      var tDepn=0, assetOut=0, assetIn=0;
+      mRows.forEach(function(r){
+        tDepn+=r.depreciation||0;
+        var a=(r.txDetail&&r.txDetail.txAsset)||0;
+        if(a<0)assetOut+=-a; else assetIn+=a;
+      });
+      if(openGear||closeGear||assetOut||assetIn){
+        // Stated as the cashflow states it. assetBase is the COST being
+        // depreciated - purchases raise it, disposals lower it, depreciation
+        // does not - so calling it a written-down value or "assets held"
+        // would be the same mistake in a different place.
+        monthlyText+="\n\nEQUIPMENT AND VEHICLES (the cashflow calls this line \"cost being depreciated\"). "+
+          "These are different figures at different dates and all of them are right, so never give one without saying which date it is, and never add them together:\n"+
+          "Cost at the plan date: $"+Math.round(openGear).toLocaleString()+"\n"+
+          (assetOut?("Bought during the year: $"+Math.round(assetOut).toLocaleString()+"\n"):"")+
+          (assetIn?("Sold during the year, for: $"+Math.round(assetIn).toLocaleString()+"\n"):"")+
+          (tDepn?("Depreciation charged over the year: $"+Math.round(tDepn).toLocaleString()+" - this is a cost in the profit figures above, and it does NOT reduce the figures on this line.\n"):"")+
+          "Cost still being depreciated at the END of the forecast: $"+closeGear.toLocaleString()+"\n"+
+          "Use ONLY these figures when describing what the business owns. Do not work out a written-down or current value of your own - this forecast does not produce one.";
+      }
+      var openSt=needOneOff(f.openStock), closeSt=Math.round(lastRow.stockBal||0);
+      if(openSt||closeSt){
+        monthlyText+="\n\nSTOCK: $"+Math.round(openSt).toLocaleString()+" at the plan date, $"+
+          closeSt.toLocaleString()+" at the end of the forecast. The same rule applies - say which date you mean.";
+      }
     }
     finText+=monthlyText;
 
@@ -4238,7 +4422,9 @@ export default function App(){
       "- Refer to the Step 1 date only as the \"establishment date\" (the month the business was established).\n"+
       "- Refer to the Step 5 date only as the \"plan date\" (the month the 12-month forecast begins).\n"+
       "- Never use the phrase \"launch date\", and never describe either date as a launch.\n"+
-      "- If a date is \"Not specified\", simply omit it rather than guessing or inventing one.\n";
+      "- If a date is \"Not specified\", simply omit it rather than guessing or inventing one.\n"+
+      "- Anything the business OWNS or OWES has a different value at the start and at the end of the forecast. Never state one of those figures without saying which date it is, never use the opening figure to describe where the business ends up, and never add two of them together to make a third.\n"+
+      AI_NO_FAKE_SOURCE;
 
     // The plan is generated in two halves that run in parallel. Netlify caps a
     // synchronous function at 26s, and one call producing the whole plan was
@@ -4777,6 +4963,7 @@ export default function App(){
     if(remount)setGsVersion(function(v){return v+1;});
   }
   function setGoalSalesFor(gi,val){
+    fdRef.current.goalSalesFromAI="";   // typed over, so it is the owner's figure now
     var m=goalSalesMap();
     var prev=m[gi]||{start:"",build:""};
     m[gi]={units:String(val).replace(/[^0-9.-]/g,""),start:prev.start||"",build:prev.build||""};
@@ -5429,7 +5616,8 @@ export default function App(){
       "- Remove filler like um, uh, you know, sort of, basically.\n"+
       "- Fix sentence breaks, capitals and punctuation.\n"+
       "- Keep it about the same length. Do not summarise.\n"+
-      "- Reply with the tidied text only. No preamble, no quotation marks.\n\n"+
+      "- Reply with the tidied text only. No preamble, no quotation marks.\n"+
+      AI_NO_MARKDOWN+"\n"+
       "THE TEXT:\n"+cur;
     try{
       var data=await aiFetch({max_tokens:900,messages:[{role:"user",content:prompt}]});
@@ -5519,6 +5707,14 @@ export default function App(){
     var goalExp=parseFloat(f.goalExpTotal)||0;
     var goalExpApplied=f.goalExpApply==="1";
     var mkt=rows.reduce(function(a,r){return a+((r.expDetail&&r.expDetail.xMkt)||0);},0);
+    // Income tax. The forecast has worked this out all along when a rate is
+    // entered, but healthFacts never collected it, so the review was told
+    // unconditionally that there was none - and advised the owner to subtract
+    // tax that had already been subtracted.
+    var incTax=sum("incomeTax");
+    var incTaxRate=parseFloat(f.incTaxRate||0)||0;
+    var incTaxAside=String(f.incTaxAside||"")==="1";
+    var taxAside=rows[rows.length-1].taxReserve||0;
     var firstRev=rows[0].revenue||0, lastRev=rows[rows.length-1].revenue||0;
     var growth=firstRev>0?Math.round(((lastRev/firstRev)-1)*100):0;
     var monthlyFixed=rows.length?Math.round(exp/rows.length):0;
@@ -5536,6 +5732,9 @@ export default function App(){
       drawings:drawings, wages:wages, mkt:mkt, growth:growth,
       goalUnits:goalUnits, goalExp:goalExp, goalExpApplied:goalExpApplied,
       beUnits:beUnits, monthlyFixed:monthlyFixed,
+      incTax:incTax, incTaxRate:incTaxRate, incTaxAside:incTaxAside, taxAside:taxAside,
+      bizType:f.bizType||"", goalUnitsAI:String(f.goalSalesFromAI||"")==="1",
+      startFiguresAI:String(f.startFiguresFromAI||"")==="1",
       months:rows.length, taxName:taxLabel(), taxRate:activeTaxRate()
     };
   }
@@ -5545,7 +5744,8 @@ export default function App(){
     if(!h){ aiNotify("Enter your figures in the Details tab first, then run the check."); return; }
     setHcLoad(true); setHcText("");
     function m(n){ return h.cur+Math.round(n).toLocaleString(); }
-    var prompt="You are a chartered accountant reviewing a small business owner's own 12-month forecast, for them - not for a bank. Be useful, specific and blunt.\n\n"+
+    var prompt="You are a chartered accountant reviewing a small business owner's own 12-month forecast, for them - not for a bank. "+
+      "Be useful, specific and straight with them. You are on their side: the job is to make the plan survive contact with reality, not to talk them out of it.\n\n"+
       "THE FORECAST, AS CALCULATED (use these figures and no others):\n"+
       "Revenue "+m(h.rev)+" | Cost of sales "+m(h.cogs)+" | Gross margin "+h.gpPct+"%\n"+
       "Operating expenses "+m(h.exp)+" ("+m(h.monthlyFixed)+" a month) | Net profit "+m(h.prof)+"\n"+
@@ -5556,10 +5756,18 @@ export default function App(){
       (h.beUnits?("Break-even is about "+h.beUnits+" units a month at the current price and cost.\n"):"")+
       (h.taxRate>0?(h.taxName+": "+m(h.taxColl)+" received from customers, "+m(h.taxCred)+" paid to suppliers, "+m(h.taxPaid)+" remitted within the year. "+
         m(h.unremitted)+" of "+h.taxName+" is still sitting in the bank at year end and will fall due after it.\n"):(h.taxName+" is not registered, so no tax is in the forecast.\n"))+
+      (h.incTaxRate>0
+        ?("Income tax IS in this forecast at "+h.incTaxRate+"%: "+m(h.incTax)+" over the year, leaving "+m(h.prof-h.incTax)+" after tax. "+
+          (h.incTaxAside?("It is being set aside - "+m(h.taxAside)+" at year end - so the closing cash above is already clear of it.")
+                        :"It is NOT being set aside, so the cash to pay it is still inside the closing cash above.")+"\n")
+        :"Income tax is NOT in this forecast - no rate has been entered.\n")+
+      "Legal structure: "+(fdRef.current.bizType||"not specified")+"\n"+
       "Owner drawings in the forecast: "+(h.drawings<0?m(Math.abs(h.drawings))+" over the year":"NONE - the owner takes nothing out all year")+"\n"+
       "Wages/salaries in the forecast: "+(h.wages>0?m(h.wages):"none")+"\n"+
       "Marketing spend: "+(h.mkt>0?m(h.mkt)+" over the year":"none")+"\n"+
-      (h.goalUnits?("The plan's goals are assumed to add "+Math.round(h.goalUnits)+" extra units.\n"):"")+
+      (h.goalUnits?("The plan's goals are assumed to add "+Math.round(h.goalUnits)+" extra units"+
+        (h.goalUnitsAI?" [SUGGESTED BY THIS APP, accepted by the owner]":"")+".\n"):"")+
+      (h.startFiguresAI?"The price, unit cost and volume were [SUGGESTED BY THIS APP, accepted by the owner].\n":"")+
       (h.goalExp>0&&!h.goalExpApplied?("The goals carry about "+m(h.goalExp)+" of costs that are NOT included in the expenses above.\n"):"")+
       "\nWrite a short review for the owner.\n\n"+
       "Rules:\n"+
@@ -5569,14 +5777,19 @@ export default function App(){
         (fdRef.current.needIncome?("To earn from the business: "+fdRef.current.needIncome+"\n"):"")+
         "- Say plainly whether these figures deliver that. Compare like with like: drawings are not an expense, so net profit is what is available to pay the owner, before tax. If it falls short, say by how much.\n"
       ):"")+
-      "- Open with one sentence saying what the forecast shows overall. Do not flatter.\n"+
-      "- Then give between three and five concerns, most serious first, as a numbered list. Each one: what the issue is, the figure that shows it, and what to do about it. Two to three sentences each.\n"+
+      "- Open with one sentence on what the forecast shows overall, then one short line on what these figures do genuinely support. Only what the figures show - no flattery and no encouragement, but do not skip it either: a review that lists nothing but risks is not a fair reading of a plan that works.\n"+
+      "- Then give up to four things to look at, most important first, as a numbered list. Each one: what the issue is, the figure that shows it, and what to do about it. Two to three sentences each. Give fewer if the figures do not support more - three real points beat five padded ones.\n"+
       "- Quote the figures above exactly. Never estimate, never invent a benchmark, never cite a statistic or a source.\n"+
       "- Raise only what these figures support. If the forecast is genuinely sound, say so and give fewer concerns rather than padding the list.\n"+
-      "- This forecast contains no income tax. If the business makes a profit, say that tax on it is still to come and is not in these figures.\n"+
+      (h.incTaxRate>0
+        ?("- Income tax is ALREADY in these figures. Do not tell the owner that tax is still to come, and do not tell them to subtract it again - that is the single easiest way to lose their trust in the whole review."+
+          (h.incTaxAside?"":" The fair point to make is that the cash to pay it is still sitting in the bank balance, so that balance is not all theirs.")+"\n")
+        :("- This forecast contains no income tax. If the business makes a profit, say that tax on it is still to come and is not in these figures. Say whose liability it is, from the legal structure above: a company pays it itself, while a sole trader or a partnership is taxed personally on the profit whether or not it is drawn.\n"))+
       "- If drawings are larger than the net profit, say so plainly: the difference is being funded from capital or borrowing, and the tax is still calculated on the profit, not on what was drawn.\n"+
       "- Things worth checking if the figures show them: an owner paying themselves nothing; tax sitting in the bank that is owed; a thin or first-month cash buffer; growth assumed with no marketing behind it; costs the goals will bring that are not in the forecast; a margin that leaves no room for error; revenue depending on one customer or one location.\n"+
-      "- Plain English. No jargon, no headings, no preamble, no closing pep talk. Under 320 words in total.";
+      "- Anything marked [SUGGESTED BY THIS APP] is a starting estimate the owner accepted from us, not a claim they are making. Where one looks demanding, say what would have to be true for it to hold and what to check. Do not call our own suggestion extraordinary, unrealistic or unsupported - we put the number in front of them.\n"+
+      "- Plain English. No jargon, no headings, no preamble, no pep talk. Finish with one line naming the single most useful thing to do next. Under 320 words in total.\n"+
+      AI_NO_MARKDOWN;
     try{
       var data=await aiFetch({max_tokens:900,messages:[{role:"user",content:prompt}]});
       var text=(data.content||[]).map(function(x){return x.text||"";}).join("").trim();
@@ -5663,6 +5876,7 @@ export default function App(){
         : "UNITS: [number, digits only - the volume a month ONCE UP TO SPEED] | [max 14 words on that level]\n"+
           "RAMP: [whole number of months, 1 to 12, to reach that level] | [max 14 words on what has to happen first]");
     try{
+      prompt+=AI_FIGURE_RULES;
       var data=await aiFetch({max_tokens:500,messages:[{role:"user",content:prompt}]},"startFigures");
       var text=(data.content||[]).map(function(x){return x.text||"";}).join("");
       var out={};
@@ -5718,6 +5932,7 @@ export default function App(){
     refreshLive();
     setFormVer(function(v){return v+1;});
     setSfData(null);
+    if(filled.length)fdRef.current.startFiguresFromAI="1";
     track("starting_figures_used",{fields:filled.length});
     if(!filled.length){
       aiNotify("Those fields already have your own figures in them, so nothing was changed. Clear one first if you want to use a suggestion.");
@@ -5767,6 +5982,7 @@ export default function App(){
       "PEOPLE: [PERMANENT or CONTRACT] | [role] | [annual salary, digits only] | [start month 1-12] | [max 10 words why]\n"+
       "(one PEOPLE line per person, or the single line PEOPLE: none)";
     try{
+      prompt+=AI_FIGURE_RULES;
       var data=await aiFetch({max_tokens:900,messages:[{role:"user",content:prompt}]});
       var text=(data.content||[]).map(function(x){return x.text||"";}).join("");
       var cats=[],people=[];
@@ -6067,6 +6283,7 @@ export default function App(){
       "UNIT: [what one unit is, 2-5 words]\n"+
       "WHY: [one or two short sentences on how you arrived at it, and what it assumes]";
     try{
+      prompt+=AI_FIGURE_RULES;
       var data=await aiFetch({max_tokens:300,messages:[{role:"user",content:prompt}]});
       var text=(data.content||[]).map(function(x){return x.text||"";}).join("");
       var pm=text.match(/PRICE:\s*[^\d-]*([0-9][0-9,]*\.?[0-9]*)/i);
@@ -6228,6 +6445,7 @@ export default function App(){
       "PATTERN: [12 numbers separated by commas]\n"+
       "WHY: [one or two short sentences on what drives the pattern]";
     try{
+      prompt+=AI_FIGURE_RULES;
       var data=await aiFetch({max_tokens:300,messages:[{role:"user",content:prompt}]});
       var text=(data.content||[]).map(function(x){return x.text||"";}).join("");
       var pm=text.match(/PATTERN:\s*\[?([^\n\]]+)/i);
@@ -6306,6 +6524,7 @@ export default function App(){
       "ITEMS: [3 to 6 items, each as name - amount - tag, separated by semicolons]\n"+
       "WHY: [one or two short sentences on what it assumes]";
     try{
+      prompt+=AI_FIGURE_RULES;
       var data=await aiFetch({max_tokens:420,messages:[{role:"user",content:prompt}]});
       var text=(data.content||[]).map(function(x){return x.text||"";}).join("");
       var am=text.match(/AMOUNT:\s*\$?\s*([0-9][0-9,]*\.?[0-9]*)/i);
@@ -6360,6 +6579,7 @@ export default function App(){
       "UNIT: [what one unit is, 2-5 words]\n"+
       "WHY: [one or two short sentences on what the figure covers and what it assumes]";
     try{
+      prompt+=AI_FIGURE_RULES;
       var data=await aiFetch({max_tokens:300,messages:[{role:"user",content:prompt}]});
       var text=(data.content||[]).map(function(x){return x.text||"";}).join("");
       var cm=text.match(/COST:\s*\$?\s*([0-9][0-9,]*\.?[0-9]*)/i);
@@ -8893,7 +9113,7 @@ export default function App(){
           </div>}
           {s5key==="graphs"&&<CfCharts rows={liveRows} expCatsData={expCats}/>}
           {s5key==="healthcheck"&&HealthCheck()}
-          {s5key==="whatif"&&<WhatIf liveRows={liveRows} wiRev={wiRev} wiExp={wiExp} wiCos={wiCos} setWiRev={setWiRev} setWiExp={setWiExp} setWiCos={setWiCos} onBreakeven={suggestBreakeven} bkLoading={bkLoading} bkText={bkText} onClearBreakeven={function(){setBkText("");}} suggestBtn={suggestBtn} suggestBtnBusy={suggestBtnBusy} busyLabel={busyLabel} enteredPrice={enteredAvg("avgPrice")} enteredCost={enteredAvg("avgCost")} unitOne={unitOne}/>}
+          {s5key==="whatif"&&<WhatIf liveRows={liveRows} wiRev={wiRev} wiExp={wiExp} wiCos={wiCos} setWiRev={setWiRev} setWiExp={setWiExp} setWiCos={setWiCos} onBreakeven={suggestBreakeven} bkLoading={bkLoading} bkText={bkText} onClearBreakeven={function(){setBkText("");}} suggestBtn={suggestBtn} suggestBtnBusy={suggestBtnBusy} busyLabel={busyLabel} enteredPrice={enteredAvg("avgPrice")} enteredCost={enteredAvg("avgCost")} inp={inp} sel={sel} recalc={function(ov){return calcCashflow(Object.assign({},fdRef.current,ov));}} unitOne={unitOne}/>}
         </>
       );}},
   ];
