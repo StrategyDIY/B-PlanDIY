@@ -5,7 +5,6 @@ Allow: /
 # URLs carry a Stripe checkout session id.
 Disallow: /thankyou.html
 Disallow: /downloads/
-Disallow: /blog/_TEMPLATE.html
 
 # Function endpoints. These answer POST only, so a crawler's GET gets a 4xx.
 Disallow: /api/
