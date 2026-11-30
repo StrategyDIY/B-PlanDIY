@@ -678,14 +678,17 @@ function calcCashflow(f){
     // Carrying the balance runs the surplus down over as many months as it
     // takes, which is what actually happens.
     if(i===0)stockBal=openStock;
-    const target=Math.round(stockMonths*cogs);
-    // Stock bought out of the funding is bought in month 1 and counts towards
-    // the cover being held, so it runs through the ordinary stock lines
-    // rather than a row of its own.
+    // Stock bought out of the funding is opening stock. It is on the shelf
+    // before any of the month's trading, so it goes into the balance first
+    // and the cover calculation works back from there: buying it is not a
+    // top-up, it is the level the top-up works back to. Cash still leaves
+    // for both, which is why purch adds them together.
     const capStockBuy=Math.round(capStockArr[i]||0);
-    const purch=Math.max(0,target-stockBal-capStockBuy+cogs)+capStockBuy;
-    const stockBuild=purch-cogs;
-    stockBal=Math.max(0,stockBal-cogs+purch);
+    stockBal=stockBal+capStockBuy;
+    const target=Math.round(stockMonths*cogs);
+    const topUp=Math.max(0,target-stockBal+cogs);
+    const purch=topUp+capStockBuy;
+    stockBal=Math.max(0,stockBal-cogs+topUp);
     purchHist.push(purch);
 
     const grossProfit=revenue-cogs;
@@ -1119,6 +1122,37 @@ function CfTable({rows}){
             {rows.map(function(r){return <td key={r.month} style={r.closingBalance<0?hlR:hlG}>{fmt(r.closingBalance)}</td>;})}
             <td style={Object.assign({},rows[rows.length-1].closingBalance<0?hlR:hlG,totB)}></td>
           </tr>
+          {/* What the business is holding and owing at each month end. These
+              are balances, not movements, so they do not total across the
+              year - the total column stays blank, as it does for the opening
+              and closing bank balance above. The spreadsheet has carried this
+              section for a while; the screen did not, so stock bought out of
+              the funding, the loan still to run and the GST owing could not
+              be seen while the plan was being built. A row appears only when
+              it has something in it, exactly as the expense rows do. */}
+          {(function(){
+            var taxWord=(rows[0]&&rows[0].taxWord)||"tax";
+            var bal=[
+              {k:"debtorsBal",  l:"Owed to you (excluding "+taxWord+")"},
+              {k:"creditorsBal",l:"Owed by you (excluding "+taxWord+")"},
+              {k:"stockBal",    l:"Stock on hand"},
+              {k:"loanBalance", l:"Loan still to repay"},
+              {k:"assetBase",   l:"Equipment and vehicles, cost being depreciated"},
+              {k:"taxBal",      l:taxWord+" owing (or refund due)"},
+              {k:"taxReserve",  l:"Income tax set aside, running total"},
+              {k:"lossCarried", l:"Tax loss carried forward"}
+            ].filter(function(x){return rows.some(function(r){return (r[x.k]||0)!==0;});});
+            if(!bal.length)return null;
+            return (<>
+              <tr><td style={hdr} colSpan={rows.length+2}>Position at the end of each month</td></tr>
+              {bal.map(function(x){return (
+                <tr key={x.k}>
+                  <td style={tdF}>{x.l}</td>
+                  {rows.map(function(r){return <td key={r.month} style={td}>{fmt(r[x.k]||0)}</td>;})}
+                  <td style={Object.assign({},tot,totB)}></td>
+                </tr>);})}
+            </>);
+          })()}
         </tbody>
       </table>
     </div>
@@ -8858,16 +8892,72 @@ export default function App(){
                   {svc?"Not needed \u2014 you said the business sells services. What you pay suppliers is asked below.":
                        "Stock is paid for before it is sold, so holding it ties up cash. Leave it at none if you buy only what you have already sold, or if you sell your time."}
                 </span>
+                {(function(){
+                  // Stock on hand at the start: what the business already holds,
+                  // plus anything the funding is being spent on stock with. Both
+                  // are on the shelf before month 1 trades.
+                  var openSt=needOneOff(fdRef.current.openStock);
+                  var fundSt=Math.round((oneOffSeries(fdRef.current.capOnStock)||[])[0]||0);
+                  var startStock=Math.round(openSt+fundSt);
+                  var m1Cogs=Math.round((((liveRows||[])[0])||{}).cogs||0);
+                  var cur=svc?"0":String(fdRef.current.stockMonths||"0");
+                  var opts=[["0","None \u2014 I buy what I sell"],
+                            ["0.5","About two weeks of sales"],
+                            ["1","About a month of sales"],
+                            ["2","About two months of sales"],
+                            ["3","About three months of sales"]];
+                  // A cover figure set from the opening stock will not be one of
+                  // the five on the list, so it needs an entry of its own or the
+                  // dropdown shows blank.
+                  var matchVal=(startStock>0&&m1Cogs>0)?String(Math.round((startStock/m1Cogs)*10000)/10000):"";
+                  if(cur&&!opts.some(function(o){return o[0]===cur;})){
+                    opts.push([cur,"Enough to hold the stock you start with"]);
+                  }
+                  function phrase(n){
+                    if(!(n>0))return "none";
+                    if(n<1)return "about "+Math.max(1,Math.round(n*4.33))+" weeks of sales";
+                    var r=Math.round(n*10)/10;
+                    return "about "+(r===1?"a month":r+" months")+" of sales";
+                  }
+                  var curN=parseFloat(cur)||0;
+                  var held=Math.round(curN*m1Cogs);
+                  // Shown whenever the business starts with stock, so the
+                  // owner always sees what they are holding and what the cover
+                  // they picked does to it. When the two already agree it
+                  // confirms rather than offers.
+                  var ask=(startStock>0&&m1Cogs>0);
+                  var agreed=(matchVal===cur);
+                  return (<>
                 <select disabled={svc}
                   style={Object.assign({},sel,{maxWidth:340},svc?{background:"#F4F6FA",color:"#97A3B4",cursor:"not-allowed"}:{})}
-                  value={svc?"0":(fdRef.current.stockMonths||"0")}
+                  value={cur}
                   onChange={function(e){fdRef.current.stockMonths=e.target.value;saveToStorage();refreshLive();}}>
-                  <option value="0">None &mdash; I buy what I sell</option>
-                  <option value="0.5">About two weeks of sales</option>
-                  <option value="1">About a month of sales</option>
-                  <option value="2">About two months of sales</option>
-                  <option value="3">About three months of sales</option>
+                  {opts.map(function(o){return <option key={o[0]} value={o[0]}>{o[1]}</option>;})}
                 </select>
+                {ask&&(
+                  <div style={{marginTop:9,background:"#FCFCFA",border:"1px solid #E3E8F0",
+                    borderRadius:10,padding:"11px 13px",fontSize:13,color:"#29384A",lineHeight:1.55}}>
+                    You start with <strong>{fmt(startStock)}</strong> of stock &mdash; {phrase(startStock/m1Cogs)}.
+                    {agreed
+                      ? <> The cover you have chosen holds exactly that, so the forecast carries
+                          <strong> {fmt(startStock)}</strong> of stock right through the year.</>
+                      : (held>0
+                        ? <> Holding {phrase(curN)} works that back to <strong>{fmt(held)}</strong> by the end of month 1,
+                            and the forecast carries {fmt(held)} from there on.</>
+                        : <> With no cover set, it is sold down and not replaced, so it runs to nil.</>)}
+                    {!agreed&&(
+                    <div style={{marginTop:8}}>
+                      <button type="button"
+                        onClick={function(){fdRef.current.stockMonths=matchVal;saveToStorage();refreshLive();
+                          track("stock_cover_matched",{start_stock:startStock});}}
+                        style={{background:"#FFF",border:"1px solid "+GREEN,color:GREEN,borderRadius:8,
+                          padding:"7px 13px",fontSize:12.5,fontWeight:600,cursor:"pointer"}}>
+                        Keep stock at {fmt(startStock)}
+                      </button>
+                    </div>)}
+                  </div>)}
+                  </>);
+                })()}
               </div>);
             })()}
             {TermsRow({k:"payLag",label:"When do you pay your suppliers?",event:"purchase",
