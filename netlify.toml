@@ -52,3 +52,16 @@
   from = "/api/stripe-webhook"
   to = "/.netlify/functions/stripe-webhook"
   status = 200
+
+# publish = "." serves the whole repo, so the function SOURCE is readable as
+# plain text at /netlify/functions/*.js - the Stripe webhook, the token signer,
+# the Airtable calls, all of it. Netlify still BUILDS the functions from that
+# folder (see [functions] directory above), and /api/* still reaches them
+# through the redirects above; this only stops the files themselves being
+# handed to the public. force = true is what makes the rule beat the real file
+# sitting at that path. Keep this below the /api/* rules.
+[[redirects]]
+  from = "/netlify/*"
+  to = "/index.html"
+  status = 404
+  force = true
