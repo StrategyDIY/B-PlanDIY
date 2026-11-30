@@ -444,6 +444,23 @@ function oneOffSeries(v){
 }
 function seriesTotal(a){ return (a||[]).reduce(function(x,y){return x+(y||0);},0); }
 
+// What the equipment is worth at each month end, rather than what it cost.
+// assetBase is the cost still being depreciated: buying raises it, selling
+// lowers it by what the asset stood at, and depreciation never touches it.
+// The written down value is that cost less the depreciation charged so far
+// on the assets still held - and because the month of a sale carries a
+// NEGATIVE depreciation figure (the charge already made on the asset sold,
+// taken back out), a running total of the depreciation row corrects itself
+// at a disposal without any separate bookkeeping. Derived here rather than
+// carried on the row, so the forecast's own figures are untouched.
+function assetNbvSeries(rows){
+  var accum=0;
+  return (rows||[]).map(function(r){
+    accum+=((r.expDetail&&r.expDetail.xDepn)||0);
+    return Math.max(0,Math.round((r.assetBase||0)-accum));
+  });
+}
+
 // One set of output rules for every AI suggestion, so they cannot drift apart
 // prompt by prompt. Two faults ran through most of them: markdown headings and
 // **bold** landing in fields that go straight into a Word document, and only a
@@ -869,7 +886,8 @@ function calcCashflow(f){
   let assetBase=needOneOff(f.openAssets);
   const stockMonths=parseFloat(f.stockMonths||0)||0;
   const openStock=needOneOff(f.openStock);
-  let stockBal=0;   // set from openStock once it has been parsed
+  let stockBal=0;        // set from openStock once it has been parsed
+  let capStockHeld=0;    // stock bought out of the funding, to date
   // Income tax. A rate of zero means it has not been set, and nothing is
   // calculated - better than quietly using a figure the owner never chose.
   // Losses carry forward, so a business that loses before it earns is taxed
@@ -940,7 +958,15 @@ function calcCashflow(f){
     // for both, which is why purch adds them together.
     const capStockBuy=Math.round(capStockArr[i]||0);
     stockBal=stockBal+capStockBuy;
-    const target=Math.round(stockMonths*cogs);
+    capStockHeld=capStockHeld+capStockBuy;
+    // Stock bought out of the funding was bought in order to be held, so it
+    // sets the level the business carries. The cover months lift that further
+    // once sales grow past it, but they never run it back down: answering
+    // "about a month of stock" on one screen should not quietly undo "$3,000
+    // of the funding goes on stock" on another. Stock already on hand before
+    // the forecast starts is different - that surplus still runs down, which
+    // is what happens when a business is working through what it already has.
+    const target=Math.max(Math.round(stockMonths*cogs),capStockHeld);
     const topUp=Math.max(0,target-stockBal+cogs);
     const purch=topUp+capStockBuy;
     stockBal=Math.max(0,stockBal-cogs+topUp);
@@ -1392,18 +1418,22 @@ function CfTable({rows}){
               {k:"creditorsBal",l:"Owed by you (excluding "+taxWord+")"},
               {k:"stockBal",    l:"Stock on hand"},
               {k:"loanBalance", l:"Loan still to repay"},
-              {k:"assetBase",   l:"Equipment and vehicles, cost being depreciated"},
+              {k:"assetNbv",    l:"Equipment and vehicles, written down value",
+                                 vals:assetNbvSeries(rows)},
               {k:"taxBal",      l:taxWord+" owing (or refund due)"},
               {k:"taxReserve",  l:"Income tax set aside, running total"},
               {k:"lossCarried", l:"Tax loss carried forward"}
-            ].filter(function(x){return rows.some(function(r){return (r[x.k]||0)!==0;});});
+            ].filter(function(x){
+              var v=x.vals||rows.map(function(r){return r[x.k]||0;});
+              return v.some(function(n){return n!==0;});
+            });
             if(!bal.length)return null;
             return (<>
               <tr><td style={hdr} colSpan={rows.length+2}>Position at the end of each month</td></tr>
               {bal.map(function(x){return (
                 <tr key={x.k}>
                   <td style={tdF}>{x.l}</td>
-                  {rows.map(function(r){return <td key={r.month} style={td}>{fmt(r[x.k]||0)}</td>;})}
+                  {rows.map(function(r,i){return <td key={r.month} style={td}>{fmt(x.vals?x.vals[i]:(r[x.k]||0))}</td>;})}
                   <td style={Object.assign({},tot,totB)}></td>
                 </tr>);})}
             </>);
@@ -3943,16 +3973,20 @@ function App(){
           {k:"creditorsBal",l:"Owed by you (excluding "+taxWord+")"},
           {k:"stockBal",    l:"Stock on hand"},
           {k:"loanBalance", l:"Loan still to repay"},
-          {k:"assetBase",   l:"Equipment and vehicles, cost being depreciated"},
+          {k:"assetNbv",    l:"Equipment and vehicles, written down value",
+                             vals:assetNbvSeries(cfRows)},
           {k:"taxBal",      l:taxWord+" owing (or refund due)"},
           {k:"taxReserve",  l:"Income tax set aside, running total"},
           {k:"lossCarried", l:"Tax loss carried forward"}
-        ].filter(function(x){return cfRows.some(function(r){return (r[x.k]||0)!==0;});});
+        ].filter(function(x){
+          var v=x.vals||cfRows.map(function(r){return r[x.k]||0;});
+          return v.some(function(n){return n!==0;});
+        });
         if(!bal.length)return;
         data.push([]);
         data.push(sr("POSITION AT THE END OF EACH MONTH"));
         bal.forEach(function(x){
-          data.push(dr(x.l,cfRows.map(function(r){return r[x.k]||0;}),{noTotal:true}));
+          data.push(dr(x.l,x.vals||cfRows.map(function(r){return r[x.k]||0;}),{noTotal:true}));
         });
       })();
       (function(){
@@ -4652,7 +4686,8 @@ function App(){
       // Two different, both correct numbers, and no way for the model to know
       // the second one existed. Stock had exactly the same gap.
       var lastRow=mRows[mRows.length-1];
-      var openGear=needOneOff(f.openAssets), closeGear=Math.round(lastRow.assetBase||0);
+      var nbvAll=assetNbvSeries(mRows);
+      var openGear=needOneOff(f.openAssets), closeGear=Math.round(nbvAll[nbvAll.length-1]||0);
       var tDepn=0, assetOut=0, assetIn=0;
       mRows.forEach(function(r){
         tDepn+=r.depreciation||0;
@@ -4660,18 +4695,18 @@ function App(){
         if(a<0)assetOut+=-a; else assetIn+=a;
       });
       if(openGear||closeGear||assetOut||assetIn){
-        // Stated as the cashflow states it. assetBase is the COST being
-        // depreciated - purchases raise it, disposals lower it, depreciation
-        // does not - so calling it a written-down value or "assets held"
-        // would be the same mistake in a different place.
-        monthlyText+="\n\nEQUIPMENT AND VEHICLES (the cashflow calls this line \"cost being depreciated\"). "+
+        // Stated as the cashflow now states it: the forecast carries a written
+        // down value, so the plan can give one. Still date-stamped, because
+        // the figure at the plan date and the figure a year later are both
+        // right and adding them together is the mistake to guard against.
+        monthlyText+="\n\nEQUIPMENT AND VEHICLES (the cashflow calls this line \"written down value\"). "+
           "These are different figures at different dates and all of them are right, so never give one without saying which date it is, and never add them together:\n"+
-          "Cost at the plan date: $"+Math.round(openGear).toLocaleString()+"\n"+
+          "Value at the plan date: $"+Math.round(openGear).toLocaleString()+"\n"+
           (assetOut?("Bought during the year: $"+Math.round(assetOut).toLocaleString()+"\n"):"")+
           (assetIn?("Sold during the year, for: $"+Math.round(assetIn).toLocaleString()+"\n"):"")+
-          (tDepn?("Depreciation charged over the year: $"+Math.round(tDepn).toLocaleString()+" - this is a cost in the profit figures above, and it does NOT reduce the figures on this line.\n"):"")+
-          "Cost still being depreciated at the END of the forecast: $"+closeGear.toLocaleString()+"\n"+
-          "Use ONLY these figures when describing what the business owns. Do not work out a written-down or current value of your own - this forecast does not produce one.";
+          (tDepn?("Depreciation charged over the year: $"+Math.round(tDepn).toLocaleString()+" - a cost in the profit figures above, and the reason the closing figure below is lower than the opening one.\n"):"")+
+          "Written down value at the END of the forecast: $"+closeGear.toLocaleString()+"\n"+
+          "Use ONLY these figures when describing what the business owns. Do not work out a value of your own.";
       }
       var openSt=needOneOff(f.openStock), closeSt=Math.round(lastRow.stockBal||0);
       if(openSt||closeSt){
@@ -9175,13 +9210,18 @@ function App(){
                     return "about "+(r===1?"a month":r+" months")+" of sales";
                   }
                   var curN=parseFloat(cur)||0;
-                  var held=Math.round(curN*m1Cogs);
+                  // What the forecast will actually carry, worked out the same
+                  // way the forecast works it out: stock bought out of the
+                  // funding sets a floor the cover months can lift but cannot
+                  // run down.
+                  var fundTot=Math.round(seriesTotal(oneOffSeries(fdRef.current.capOnStock))||0);
+                  var held=Math.max(Math.round(curN*m1Cogs),fundTot);
                   // Shown whenever the business starts with stock, so the
                   // owner always sees what they are holding and what the cover
                   // they picked does to it. When the two already agree it
                   // confirms rather than offers.
                   var ask=(startStock>0&&m1Cogs>0);
-                  var agreed=(matchVal===cur);
+                  var agreed=(held===startStock);
                   return (<>
                 <select disabled={svc}
                   style={Object.assign({},sel,{maxWidth:340},svc?{background:"#F4F6FA",color:"#97A3B4",cursor:"not-allowed"}:{})}
@@ -9196,10 +9236,13 @@ function App(){
                     {agreed
                       ? <> The cover you have chosen holds exactly that, so the forecast carries
                           <strong> {fmt(startStock)}</strong> of stock right through the year.</>
-                      : (held>0
-                        ? <> Holding {phrase(curN)} works that back to <strong>{fmt(held)}</strong> by the end of month 1,
-                            and the forecast carries {fmt(held)} from there on.</>
-                        : <> With no cover set, it is sold down and not replaced, so it runs to nil.</>)}
+                      : (held>startStock
+                        ? <> Holding {phrase(curN)} builds that up to <strong>{fmt(held)}</strong>, and the
+                            forecast carries {fmt(held)} from the end of month 1 on.</>
+                        : (held>0
+                          ? <> Holding {phrase(curN)} works that back to <strong>{fmt(held)}</strong> by the end of month 1,
+                              and the forecast carries {fmt(held)} from there on.</>
+                          : <> With no cover set, it is sold down and not replaced, so it runs to nil.</>))}
                     {!agreed&&(
                     <div style={{marginTop:8}}>
                       <button type="button"

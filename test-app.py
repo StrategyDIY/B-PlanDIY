@@ -473,16 +473,20 @@ def main():
         body = page.inner_text("body")
         check("the opening stock is named where the cover is chosen",
               "You start with $3,000 of stock" in body)
-        check("and it says what the chosen cover does to it",
-              "$2,000" in body and "end of month 1" in body)
-        check("the offer to hold that level is on screen",
-              "Keep stock at $3,000" in body)
+        check("and the cover question agrees with the forecast",
+              "$3,000" in body)
+        check("and the note confirms the forecast carries it",
+              "right through the year" in body)
 
-        check("stock sits at the cover level, not the opening level",
-              stock_held() == [2000, 2000], str(stock_held()))
+        check("funded stock sets the level held, not the cover preset",
+              stock_held() == [3000, 3000], str(stock_held()))
 
-        load(page, stock_plan, 4, mode="all")
+        thin = dict(stock_plan, capOnStock="", openStock="6000", stockMonths="1")
+        load(page, thin, 4, mode="all")
         open_money_out()
+        body = page.inner_text("body")
+        check("stock already held still runs down to the cover chosen",
+              "works that back to" in body, body[:0])
         page.evaluate("""() => {
             const b = [...document.querySelectorAll('#root button')]
                 .find(x => typeof x.innerText === 'string'
@@ -490,19 +494,16 @@ def main():
             if (b) b.click();
         }""")
         page.wait_for_timeout(700)
-        check("taking the offer sets the cover to the opening stock",
-              "1.5" in page.evaluate(
+        check("and the offer sets the cover to that opening stock",
+              "3" in page.evaluate(
                   "() => JSON.parse(localStorage.getItem('bpg_fd')).stockMonths || ''"))
         body = page.inner_text("body")
         check("the offer to change goes away once they agree",
               "Keep stock at" not in body)
-        check("but the opening stock is still stated",
-              "You start with $3,000 of stock" in body)
-        check("and it now confirms the cover holds that level",
-              "right through the year" in body, body[:0])
-
-        check("stock is then held at what the funding bought",
-              stock_held() == [3000, 3000], str(stock_held()))
+        check("and it then confirms the cover holds that level",
+              "right through the year" in body)
+        check("stock is then held at what was already on hand",
+              stock_held() == [6000, 6000], str(stock_held()))
 
         # 8d -------------------------------------------------------------------
         section("Position at the end of each month, on screen")
@@ -526,8 +527,16 @@ def main():
             check("stock on hand is one of its rows", "Stock on hand" in pos)
             check("so is the loan still to repay", "Loan still to repay" in pos)
             check("month 1 stock matches the forecast",
-                  pos.get("Stock on hand", {}).get("m1") == "$2,000",
+                  pos.get("Stock on hand", {}).get("m1") == "$3,000",
                   str(pos.get("Stock on hand")))
+            check("equipment is shown after depreciation, not at cost",
+                  pos.get("Equipment and vehicles, written down value", {})
+                     .get("m1") == "$19,667",
+                  str(pos.get("Equipment and vehicles, written down value")))
+            check("and it keeps falling across the year",
+                  pos.get("Equipment and vehicles, written down value", {})
+                     .get("m12") == "$16,004",
+                  str(pos.get("Equipment and vehicles, written down value")))
             check("balances carry no year total",
                   all(v["total"] == "" for v in pos.values()),
                   str([k for k, v in pos.items() if v["total"]]))
