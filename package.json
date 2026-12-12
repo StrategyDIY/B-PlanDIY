@@ -1,0 +1,13 @@
+{
+  "name": "b-plandiy",
+  "private": true,
+  "description": "Monitoring only. B-PlanDIY loads these libraries from CDNs at the pinned versions below; this file is not used to build or run the app. It lets GitHub Dependabot alert on security advisories. Keep the versions in step with the script tags in app.html.",
+  "dependencies": {
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "recharts": "2.10.0",
+    "@babel/standalone": "7.23.2",
+    "docx": "8.5.0",
+    "jszip": "3.10.1"
+  }
+}

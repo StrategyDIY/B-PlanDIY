@@ -65,3 +65,29 @@
   to = "/index.html"
   status = 404
   force = true
+
+# package.json is a MONITORING manifest only - it exists so GitHub Dependabot
+# can alert on advisories against the CDN libraries the app loads. Nothing is
+# installed from it and nothing is built with it.
+#
+# But Netlify checks the base directory for a package.json and, with no
+# lockfile present, runs npm install - and publish = "." means anything it
+# creates at the root would be served. These three rules make sure that even
+# if a node_modules appears, none of it (and neither manifest) reaches the web.
+[[redirects]]
+  from = "/node_modules/*"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/package.json"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/package-lock.json"
+  to = "/index.html"
+  status = 404
+  force = true
