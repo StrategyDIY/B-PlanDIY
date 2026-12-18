@@ -1,5 +1,21 @@
 const crypto = require('crypto');
 
+
+// Airtable formula safety.
+//
+// Escaping only the single quote left a gap: a value ending in a backslash
+// turns the escaped quote into a literal backslash followed by a real closing
+// quote, and everything after it is parsed as formula rather than as data.
+// An address is either a plausible email or it is not worth querying for, so
+// this validates rather than sanitises.
+function safeEmail(v){
+  const e = String(v == null ? '' : v).trim().toLowerCase();
+  if (e.length > 254) return '';
+  if (/[\\'"`\r\n]/.test(e)) return '';
+  if (!/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(e)) return '';
+  return e;
+}
+
 // Records a customer the moment Stripe confirms payment, rather than waiting
 // for them to fill in the form on thankyou.html.
 //
@@ -13,6 +29,74 @@ const crypto = require('crypto');
 // or not the customer ever reaches the thank-you page.
 
 const TABLE = 'Users';
+
+// Three tiers replaced the single $29 unlock on 17 Dec 2026: $29 for 30 days,
+// $79 for 90, and $199 for 90 with guided support. The tier is read from
+// metadata set on the Stripe Payment Link, not from the amount paid, so a
+// discount code cannot silently shorten someone's access.
+const TIERS = {
+  starter:  { days: 30, label: 'Starter - 1 month' },
+  standard: { days: 90, label: 'Standard - 3 months' },
+  guided:   { days: 90, label: 'Guided - 3 months with support', support: true }
+};
+
+// The three list prices, in cents. An exact match is as good an answer as the
+// metadata and needs no email about it: the prices are far enough apart that
+// nothing else lands on one of them. Metadata is still read first, because it
+// survives a price change and a discount code and these numbers do not.
+const PRICES = { 2900: 'starter', 7900: 'standard', 19900: 'guided' };
+
+function resolveTier(session) {
+  const named = String((session.metadata || {}).tier || '').trim().toLowerCase();
+  if (TIERS[named]) return { key: named, guessed: false };
+
+  const paid = Number(session.amount_total || 0);
+  if (PRICES[paid]) return { key: PRICES[paid], guessed: false };
+
+  // An amount that is not one of the three. A discount code, a price change,
+  // or a link pointing at something unexpected. Round down to the tier the
+  // money covers so the customer is never short-changed, and say so.
+  if (paid >= 19900) return { key: 'guided', guessed: true };
+  if (paid >= 7900) return { key: 'standard', guessed: true };
+  return { key: 'starter', guessed: true };
+}
+
+// Tier and SupportSessionsUsed are new columns. Until they are added to the
+// Users table, Airtable rejects the whole write with a 422 and the customer
+// record is lost - the exact failure this function exists to prevent. So an
+// unknown-field rejection is retried once without them.
+const NEW_FIELDS = ['Tier', 'SupportSessionsUsed'];
+
+async function airtableWrite(url, method, fields) {
+  function send(f) {
+    return fetch(url, {
+      method: method,
+      headers: {
+        'Authorization': `Bearer ${process.env.AIRTABLE_TOKEN}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ fields: f })
+    });
+  }
+
+  let res = await send(fields);
+  if (res.ok) return { res: res, detail: {}, degraded: false };
+
+  const detail = await res.json().catch(function () { return {}; });
+  const msg = String((detail.error && (detail.error.message || detail.error.type)) || '');
+  const unknownField = res.status === 422 && NEW_FIELDS.some(function (k) {
+    return msg.indexOf(k) !== -1;
+  });
+  if (!unknownField) return { res: res, detail: detail, degraded: false };
+
+  const trimmed = {};
+  Object.keys(fields).forEach(function (k) {
+    if (NEW_FIELDS.indexOf(k) === -1) trimmed[k] = fields[k];
+  });
+  const retry = await send(trimmed);
+  const retryDetail = retry.ok ? {} : await retry.json().catch(function () { return {}; });
+  return { res: retry, detail: retryDetail, degraded: true };
+}
 
 function verifyStripeSignature(rawBody, header, secret) {
   // Stripe signs the payload; without checking it, anyone who found this URL
@@ -109,56 +193,88 @@ exports.handler = async (event) => {
     return { statusCode: 200, body: JSON.stringify({ error: 'no email' }) };
   }
 
-  const NINETY_DAYS = 90 * 24 * 60 * 60 * 1000;
-  // Deliberately a flat ninety days from today rather than an extension of any
+  const tier = resolveTier(session);
+  const spec = TIERS[tier.key];
+  const amountPaid = Number(session.amount_total || 0) / 100;
+  const currency = String(session.currency || 'nzd').toUpperCase();
+
+  // Deliberately a flat period from today rather than an extension of any
   // remaining access. Neither this function nor save-user records which payment
   // it has already applied, and both can run more than once for a single one -
   // Stripe retries webhook deliveries, and a customer can resubmit the thank-you
   // form. Adding to the existing expiry would compound on every repeat; setting
-  // it makes a repeat harmless. The cost is that renewing early forfeits the
-  // days still left, so a customer is better off renewing near their expiry.
-  const expiryTimestamp = Date.now() + NINETY_DAYS;
+  // it makes a repeat harmless.
+  //
+  // With three tiers that rule gained an edge it did not have when there was
+  // one price: a three-month customer with 80 days left who bought the
+  // one-month tier would have been cut back to 30. So the renewal below takes
+  // the later of the existing expiry and the new period, which keeps the
+  // repeat-safe property and removes the trap.
+  let expiryTimestamp = Date.now() + spec.days * 24 * 60 * 60 * 1000;
   const paymentDate = new Date().toISOString().slice(0, 10);
+
+  if (tier.guessed) {
+    await alertSupport('Payment at an unexpected amount', [
+      '<strong>Email:</strong> ' + email,
+      '<strong>Amount:</strong> ' + currency + ' $' + amountPaid.toFixed(2),
+      '<strong>Applied as:</strong> ' + spec.label + ' (' + spec.days + ' days)',
+      'That is not one of the three list prices and the Payment Link carries no ' +
+        'tier metadata, so the tier was worked out from the amount. Check the ' +
+        'link, or add metadata tier=' + tier.key + ' to it.'
+    ]);
+  }
 
   try {
     // The thank-you form may also write a record. Look first so a customer who
     // does complete the form does not end up in Airtable twice.
     const lookup = await fetch(
       `https://api.airtable.com/v0/${process.env.AIRTABLE_BASE_ID}/${TABLE}` +
-      `?filterByFormula=${encodeURIComponent(`LOWER({Email})='${email.toLowerCase().replace(/'/g, "\\'")}'`)}&maxRecords=1`,
+      `?filterByFormula=${encodeURIComponent(`LOWER({Email})='${safeEmail(email)}'`)}&maxRecords=1`,
       { headers: { 'Authorization': `Bearer ${process.env.AIRTABLE_TOKEN}` } }
     );
     const existing = await lookup.json().catch(function () { return {}; });
     const prior = (lookup.ok && existing.records && existing.records[0]) || null;
 
     // A returning customer already has a row. Skipping them here - which is what
-    // this used to do - took the $29 and gave nothing back: the expiry stayed
+    // this used to do - took the money and gave nothing back: the expiry stayed
     // where it was, and ReminderSent stayed true, so they were never reminded
     // again either. Now the row is moved forward instead.
     if (prior) {
-      const renew = await fetch(
+      // Never shorten access that has already been paid for: see the note on
+      // the flat period above.
+      const priorExpiry = Number((prior.fields || {}).ExpiryTimestamp || 0);
+      if (priorExpiry > expiryTimestamp) expiryTimestamp = priorExpiry;
+
+      const renewFields = {
+        PaymentDate: paymentDate,
+        ExpiryTimestamp: expiryTimestamp,
+        ReminderSent: false,
+        Tier: tier.key
+      };
+      if (spec.support) renewFields.SupportSessionsUsed = 0;
+
+      const renewal = await airtableWrite(
         `https://api.airtable.com/v0/${process.env.AIRTABLE_BASE_ID}/${TABLE}/${prior.id}`,
-        {
-          method: 'PATCH',
-          headers: {
-            'Authorization': `Bearer ${process.env.AIRTABLE_TOKEN}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            fields: {
-              PaymentDate: paymentDate,
-              ExpiryTimestamp: expiryTimestamp,
-              ReminderSent: false
-            }
-          })
-        }
+        'PATCH',
+        renewFields
       );
+      const renew = renewal.res;
+
+      if (renewal.degraded && renew.ok) {
+        await alertSupport('Tier not recorded - add the columns to Airtable', [
+          '<strong>Email:</strong> ' + email,
+          '<strong>Tier paid for:</strong> ' + spec.label,
+          'Access was granted correctly, but the Users table has no Tier column ' +
+            '(and no SupportSessionsUsed column), so the tier was not saved. ' +
+            'Add both and this stops happening.'
+        ]);
+      }
 
       if (!renew.ok) {
-        const detail = await renew.json().catch(function () { return {}; });
+        const detail = renewal.detail;
         await alertSupport('Renewal not applied for a paying customer', [
           '<strong>Email:</strong> ' + email,
-          '<strong>Paid:</strong> ' + paymentDate,
+          '<strong>Paid:</strong> ' + paymentDate + ' - ' + spec.label,
           '<strong>Expiry should now be:</strong> ' + new Date(expiryTimestamp).toDateString(),
           '<strong>Airtable said:</strong> ' + renew.status + ' ' +
             ((detail.error && (detail.error.message || detail.error.type)) || 'no detail')
@@ -166,38 +282,45 @@ exports.handler = async (event) => {
         return { statusCode: 200, body: JSON.stringify({ ok: false, renewal: renew.status }) };
       }
 
-      return { statusCode: 200, body: JSON.stringify({ ok: true, renewed: email, expiry: expiryTimestamp }) };
+      return { statusCode: 200, body: JSON.stringify({ ok: true, renewed: email, tier: tier.key, expiry: expiryTimestamp }) };
     }
 
-    const res = await fetch(
+    const newFields = {
+      Name: name,
+      Email: email,
+      Phone: phone,
+      PaymentDate: paymentDate,
+      ExpiryTimestamp: expiryTimestamp,
+      ReminderSent: false,
+      Referral: 'stripe-webhook',
+      Tier: tier.key
+    };
+    if (spec.support) newFields.SupportSessionsUsed = 0;
+
+    const created = await airtableWrite(
       `https://api.airtable.com/v0/${process.env.AIRTABLE_BASE_ID}/${TABLE}`,
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${process.env.AIRTABLE_TOKEN}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          fields: {
-            Name: name,
-            Email: email,
-            Phone: phone,
-            PaymentDate: paymentDate,
-            ExpiryTimestamp: expiryTimestamp,
-            ReminderSent: false,
-            Referral: 'stripe-webhook'
-          }
-        })
-      }
+      'POST',
+      newFields
     );
+    const res = created.res;
+
+    if (created.degraded && res.ok) {
+      await alertSupport('Tier not recorded - add the columns to Airtable', [
+        '<strong>Email:</strong> ' + email,
+        '<strong>Tier paid for:</strong> ' + spec.label,
+        'The customer was recorded and has access, but the Users table has no ' +
+          'Tier column (and no SupportSessionsUsed column), so the tier was not ' +
+          'saved. Add both and this stops happening.'
+      ]);
+    }
 
     // Airtable does not throw on 401 or 422, so the status has to be checked.
     if (!res.ok) {
-      const detail = await res.json().catch(function () { return {}; });
+      const detail = created.detail;
       await alertSupport('Airtable write failed for a paid customer', [
         '<strong>Email:</strong> ' + email,
         '<strong>Name:</strong> ' + (name || 'not provided'),
-        '<strong>Paid:</strong> ' + paymentDate,
+        '<strong>Paid:</strong> ' + paymentDate + ' - ' + spec.label,
         '<strong>Expiry timestamp:</strong> ' + expiryTimestamp,
         '<strong>Airtable said:</strong> ' + res.status + ' ' +
           ((detail.error && (detail.error.message || detail.error.type)) || 'no detail')
@@ -207,7 +330,7 @@ exports.handler = async (event) => {
       return { statusCode: 200, body: JSON.stringify({ ok: false, airtable: res.status }) };
     }
 
-    return { statusCode: 200, body: JSON.stringify({ ok: true, recorded: email }) };
+    return { statusCode: 200, body: JSON.stringify({ ok: true, recorded: email, tier: tier.key }) };
   } catch (err) {
     await alertSupport('Webhook error for a paid customer', [
       '<strong>Email:</strong> ' + email,

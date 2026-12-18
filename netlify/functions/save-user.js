@@ -18,6 +18,39 @@ function safeEmail(v){
 
 const TABLE = 'Users';
 
+// Three tiers replaced the single $29 unlock on 17 Dec 2026: $29 for 30 days,
+// $79 for 90, and $199 for 90 with guided support.
+const TIERS = {
+  starter:  { days: 30, product: 'B-PlanDIY - 1 Month Access' },
+  standard: { days: 90, product: 'B-PlanDIY - 3 Month Access' },
+  guided:   { days: 90, product: 'B-PlanDIY - 3 Month Access + Guided Support', support: true }
+};
+
+// The three list prices, in cents - see the note in stripe-webhook.js. An
+// exact match settles the tier on its own, so the metadata is a safeguard
+// rather than something the sale depends on.
+const PRICES = { 2900: 'starter', 7900: 'standard', 19900: 'guided' };
+
+function tierFor(paid) {
+  if (TIERS[paid.tier]) return { key: paid.tier, guessed: false };
+  const cents = Number(paid.amount || 0);
+  if (PRICES[cents]) return { key: PRICES[cents], guessed: false };
+  if (cents >= 19900) return { key: 'guided', guessed: true };
+  if (cents >= 7900) return { key: 'standard', guessed: true };
+  return { key: 'starter', guessed: true };
+}
+
+// Tier and SupportSessionsUsed are new columns. Until they exist on the Users
+// table, Airtable rejects the whole write with a 422, which would lose the
+// record. An unknown-field rejection is retried once without them.
+const NEW_FIELDS = ['Tier', 'SupportSessionsUsed'];
+
+// Set these in the Netlify environment once the booking page and the business
+// WhatsApp link exist. While they are empty the receipt simply does not carry
+// them, rather than carrying a dead link.
+const GUIDED_BOOKING_URL = process.env.GUIDED_BOOKING_URL || '';
+const GUIDED_WHATSAPP_URL = process.env.GUIDED_WHATSAPP_URL || '';
+
 const ALLOWED_HOSTS = ['b-plandiy.com', 'www.b-plandiy.com'];
 
 function hostOf(url) {
@@ -92,7 +125,14 @@ async function verifiedSession(sessionId) {
       id: s.id,
       email: d.email || s.customer_email || '',
       name: d.name || '',
-      phone: d.phone || ''
+      phone: d.phone || '',
+      // Which of the three tiers was bought, straight from the session Stripe
+      // just confirmed. This endpoint is not guessing from a form field: the
+      // tier is set as metadata on each Payment Link, and the amount is the
+      // fallback if a link is ever created without it.
+      tier: String((s.metadata || {}).tier || '').trim().toLowerCase(),
+      amount: Number(s.amount_total || 0),
+      currency: String(s.currency || 'nzd').toUpperCase()
     };
   } catch (e) {
     return { ok: false, reason: 'stripe unreachable' };
@@ -196,7 +236,9 @@ exports.handler = async (event) => {
       phone: String(form.phone || '').trim() || paid.phone || '',
       referral: String(form.referral || '').trim()
     };
-    const NINETY_DAYS = 90 * 24 * 60 * 60 * 1000;
+    const tier = tierFor(paid);
+    const spec = TIERS[tier.key];
+    const amountPaid = Number(paid.amount || 0) / 100;
     const paymentDate = new Date().toISOString().slice(0, 10);
     const paymentDateFormatted = new Date().toDateString();
 
@@ -229,37 +271,60 @@ exports.handler = async (event) => {
       }
     }
 
-    // Same rule as the webhook: a flat ninety days from today, not an extension
-    // of what is left. See the note there - it keeps a repeat submission or a
-    // retried webhook from compounding the expiry.
-    const expiryTimestamp = Date.now() + NINETY_DAYS;
+    // Same rule as the webhook: a flat period from today, not an extension of
+    // what is left. See the note there - it keeps a repeat submission or a
+    // retried webhook from compounding the expiry. And, as there, never
+    // shorten access already paid for: a three-month customer who buys the
+    // one-month tier keeps whichever date is later.
+    let expiryTimestamp = Date.now() + spec.days * 24 * 60 * 60 * 1000;
+    const priorExpiry = Number((existing && existing.fields && existing.fields.ExpiryTimestamp) || 0);
+    if (priorExpiry > expiryTimestamp) expiryTimestamp = priorExpiry;
     const expiryDate = new Date(expiryTimestamp).toDateString();
 
     // Update the webhook's row where there is one, so the details only this
     // form collects - phone, how they heard of us - land on the same record
     // rather than on a second copy of the customer.
-    const airtableRes = await fetch(
-      `https://api.airtable.com/v0/${process.env.AIRTABLE_BASE_ID}/${TABLE}` +
-        (existing ? '/' + existing.id : ''),
-      {
-        method: existing ? 'PATCH' : 'POST',
+    const fields = {
+      Name: data.name || (existing && existing.fields.Name) || '',
+      Email: data.email || '',
+      Phone: data.phone || (existing && existing.fields.Phone) || '',
+      PaymentDate: paymentDate,
+      ExpiryTimestamp: expiryTimestamp,
+      ReminderSent: false,
+      Referral: data.referral || (existing && existing.fields.Referral) || '',
+      Tier: tier.key
+    };
+    if (spec.support) fields.SupportSessionsUsed = 0;
+
+    const airtableUrl = `https://api.airtable.com/v0/${process.env.AIRTABLE_BASE_ID}/${TABLE}` +
+      (existing ? '/' + existing.id : '');
+    const airtableMethod = existing ? 'PATCH' : 'POST';
+
+    function writeAirtable(f) {
+      return fetch(airtableUrl, {
+        method: airtableMethod,
         headers: {
           'Authorization': `Bearer ${process.env.AIRTABLE_TOKEN}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          fields: {
-            Name: data.name || (existing && existing.fields.Name) || '',
-            Email: data.email || '',
-            Phone: data.phone || (existing && existing.fields.Phone) || '',
-            PaymentDate: paymentDate,
-            ExpiryTimestamp: expiryTimestamp,
-            ReminderSent: false,
-            Referral: data.referral || (existing && existing.fields.Referral) || ''
-          }
-        })
+        body: JSON.stringify({ fields: f })
+      });
+    }
+
+    let airtableRes = await writeAirtable(fields);
+    if (!airtableRes.ok && airtableRes.status === 422) {
+      // Most likely the Tier column has not been added yet. Retry without the
+      // new fields so the record is not lost over a missing column.
+      const probe = await airtableRes.clone().json().catch(function () { return {}; });
+      const msg = String((probe.error && (probe.error.message || probe.error.type)) || '');
+      if (NEW_FIELDS.some(function (k) { return msg.indexOf(k) !== -1; })) {
+        const trimmed = {};
+        Object.keys(fields).forEach(function (k) {
+          if (NEW_FIELDS.indexOf(k) === -1) trimmed[k] = fields[k];
+        });
+        airtableRes = await writeAirtable(trimmed);
       }
-    );
+    }
 
     // Airtable returning 401/422 does NOT throw, so checking .ok is the only
     // way to notice a rejected write. Without this the record silently never
@@ -293,8 +358,8 @@ exports.handler = async (event) => {
               <p style="font-size:15px;color:#374151;">Thank you for your payment. Here is your receipt.</p>
               <div style="background:#f8f9fc;border-radius:8px;padding:20px;margin:20px 0;">
                 <table style="width:100%;border-collapse:collapse;">
-                  <tr><td style="font-size:14px;color:#6b7280;padding:6px 0;">Product</td><td style="font-size:14px;color:#374151;font-weight:600;text-align:right;">B-PlanDIY — 3 Month Access</td></tr>
-                  <tr><td style="font-size:14px;color:#6b7280;padding:6px 0;">Amount</td><td style="font-size:14px;color:#374151;font-weight:600;text-align:right;">NZD $29.00</td></tr>
+                  <tr><td style="font-size:14px;color:#6b7280;padding:6px 0;">Product</td><td style="font-size:14px;color:#374151;font-weight:600;text-align:right;">${esc(spec.product)}</td></tr>
+                  <tr><td style="font-size:14px;color:#6b7280;padding:6px 0;">Amount</td><td style="font-size:14px;color:#374151;font-weight:600;text-align:right;">${esc(paid.currency)} $${amountPaid.toFixed(2)}</td></tr>
                   <tr><td style="font-size:14px;color:#6b7280;padding:6px 0;">Date</td><td style="font-size:14px;color:#374151;font-weight:600;text-align:right;">${paymentDateFormatted}</td></tr>
                   <tr><td style="font-size:14px;color:#6b7280;padding:6px 0;">Access expires</td><td style="font-size:14px;color:#374151;font-weight:600;text-align:right;">${expiryDate}</td></tr>
                 </table>
@@ -302,6 +367,14 @@ exports.handler = async (event) => {
               <div style="text-align:center;margin:28px 0;">
                 <a href="https://b-plandiy.com/app.html" style="background:#d0b16f;color:#fff;padding:14px 32px;border-radius:8px;font-weight:700;font-size:16px;text-decoration:none;">Go to the app</a>
               </div>
+              ${spec.support ? `
+              <div style="background:#eaf0f9;border-radius:8px;padding:20px;margin:24px 0;">
+                <p style="font-size:15px;color:#01236d;font-weight:700;margin:0 0 10px;">Your two sessions</p>
+                <p style="font-size:14px;color:#374151;margin:0 0 12px;">Book the first one before you open the app - we will go through what your plan is for, who is going to read it, and which numbers you need to find. The second is for once you have a draft. Both need to be used before ${expiryDate}.</p>
+                ${GUIDED_BOOKING_URL ? `<p style="font-size:15px;margin:0 0 10px;"><a href="${GUIDED_BOOKING_URL}" style="color:#01236d;font-weight:700;">Book your start call &rarr;</a></p>` : ''}
+                ${GUIDED_WHATSAPP_URL ? `<p style="font-size:15px;margin:0 0 10px;"><a href="${GUIDED_WHATSAPP_URL}" style="color:#01236d;font-weight:700;">Message me on WhatsApp &rarr;</a></p>` : ''}
+                <p style="font-size:13px;color:#6b7280;margin:12px 0 0;">Short questions on WhatsApp are answered within one business day, Monday to Friday. I help you build your own plan - I do not review it or sign it off.</p>
+              </div>` : ''}
               <p style="font-size:14px;color:#6b7280;">Any questions? Email us at <a href="mailto:support@b-plandiy.com" style="color:#01236d;">support@b-plandiy.com</a></p>
             </div>
           </div>
@@ -394,7 +467,10 @@ exports.handler = async (event) => {
         // Returned so the thank-you page can tell the customer which address
         // their access is filed under - it came from the payment, not from
         // anything they typed, so they have no other way to know it.
-        email: data.email || ''
+        email: data.email || '',
+        // So the page can show the booking and WhatsApp links to the customers
+        // who have actually bought support, and nobody else.
+        tier: tier.key
       })
     };
   } catch (err) {

@@ -144,7 +144,7 @@ exports.handler = async (event) => {
     return {
       statusCode: 429,
       headers: cors,
-      body: JSON.stringify({ error: { message: 'That is as many free suggestions as this connection gets for now. Unlock the AI for $29 to keep going, or try again later.' } })
+      body: JSON.stringify({ error: { message: 'That is as many free suggestions as this connection gets for now. Unlock the AI from $29 to keep going, or try again later.' } })
     };
   }
   if (tooManyRequests(ip)) {

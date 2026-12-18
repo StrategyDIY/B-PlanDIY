@@ -50,7 +50,7 @@ exports.handler = async (event) => {
                 <p style="font-size:15px;color:#374151;">Just a heads up - your B-PlanDIY access expires on <strong>${expiryDate}</strong>.</p>
                 <p style="font-size:15px;color:#374151;">Renew now to keep access to your business plan, cashflow forecast, WhatsApp community and free seminars.</p>
                 <div style="text-align:center;margin:28px 0;">
-                  <a href="https://buy.stripe.com/7sY5kE6Jo1vP0s9cxcabK00" style="background:#d0b16f;color:#fff;padding:14px 32px;border-radius:8px;font-weight:700;font-size:16px;text-decoration:none;">Renew for $29</a>
+                  <a href="https://b-plandiy.com/#pricing" style="background:#d0b16f;color:#fff;padding:14px 32px;border-radius:8px;font-weight:700;font-size:16px;text-decoration:none;">Renew from $29</a>
                 </div>
                 <p style="font-size:14px;color:#6b7280;">Any questions? Email us at <a href="mailto:support@b-plandiy.com" style="color:#01236d;">support@b-plandiy.com</a></p>
               </div>
