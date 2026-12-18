@@ -75,7 +75,7 @@ a.nav-logo:hover span{color:var(--azure);}
 /* HERO */
 /* Band trimmed by 2cm. The text is given more width rather than a smaller
    font, so the headline and lede use fewer lines and still sit comfortably. */
-.hero{background:var(--ice);color:var(--navy);padding:0 24px;text-align:center;height:244px;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden;border-bottom:1px solid var(--line);}
+.hero{background:var(--ice);color:var(--navy);padding:0 24px;text-align:center;height:132px;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden;border-bottom:1px solid var(--line);}
 .hero::after{content:"";position:absolute;bottom:-2px;left:0;right:0;height:60px;background:transparent;clip-path:ellipse(55% 100% at 50% 100%);}
 .hero-eyebrow{display:inline-block;background:rgba(208,177,111,0.2);color:var(--gold);font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;padding:5px 14px;border-radius:20px;margin-bottom:22px;}
 .hero h1 em{color:#fff;font-style:normal;}
@@ -97,6 +97,15 @@ a.nav-logo:hover span{color:var(--azure);}
 .hero-block{max-width:1120px;margin:0 auto;}
 .hero-lede{font-size:16.5px;color:var(--grey);line-height:1.65;max-width:900px;margin:14px auto 0;}
 .hero-headline{font-size:clamp(26px,3.4vw,38px);font-weight:800;color:var(--navy);letter-spacing:-0.02em;line-height:1.22;margin:0;text-align:center;}
+/* The compact header lost the only call to action above the fold, so the
+   button sits beside the page name rather than under it - the band stays
+   132px and the pair stays centred like the titles on the other pages. */
+.hero-row{display:flex;align-items:center;justify-content:center;gap:26px;flex-wrap:wrap;}
+.hero-cta{background:var(--navy);color:#fff;padding:11px 26px;border-radius:7px;
+  font-size:15px;font-weight:700;text-decoration:none;white-space:nowrap;
+  transition:transform .12s,box-shadow .12s;}
+.hero-cta:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(1,35,109,0.25);}
+@media(max-width:560px){.hero-row{gap:14px;}.hero-cta{padding:9px 20px;font-size:14px;}}
 .hero-cols{display:block;text-align:center;margin-bottom:46px;}
 /* Points run across the full width in one row, with the image below */
 /* Points listed one under another, in a box centred under the headline */
@@ -137,6 +146,7 @@ a.nav-logo:hover span{color:var(--azure);}
 .walkthrough{padding:80px 24px;background:var(--white);}
 .section-header{text-align:center;margin-bottom:56px;}
 .eyebrow{font-size:12px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--grey);margin-bottom:10px;}
+.eyebrow-lg{font-size:clamp(15px,1.8vw,19px);font-weight:700;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:12px;color:var(--navy);opacity:0.55;}
 .section-title{font-size:clamp(28px,4vw,42px);font-weight:800;color:var(--navy);letter-spacing:-0.02em;line-height:1.2;}
 .section-sub{font-size:15px;color:var(--grey);margin-top:10px;}
 
@@ -356,23 +366,15 @@ footer a{color:var(--navy);text-decoration:underline;}
 </nav>
 
 <section class="hero">
-  <div class="hero-block">
-    <div class="hero-headline">Free online seminars</div>
-    <p class="hero-lede">
-      Thirty-five minutes on how to build a business plan and a cashflow forecast you will
-      actually use. Free, online, and open to anyone &mdash; you do not need to be a customer,
-      and there is nothing to buy at the end of it. Three sessions, fortnightly from
-      Wednesday 3 February, 12.00pm.
-    </p>
-    <div style="display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap;margin-top:30px;">
-      <a href="#register" class="btn-primary" data-seminar="open">Register for the next one</a>
-    </div>
+  <div class="hero-block hero-row">
+    <div class="hero-headline">Seminars</div>
+    <a href="#register" class="hero-cta" data-seminar="open">Register</a>
   </div>
 </section>
 
 <section style="background:#fff;padding:64px 24px;">
   <div class="section-header" style="text-align:center;margin-bottom:40px;">
-    <div class="eyebrow" style="font-size:clamp(28px,4vw,42px);letter-spacing:0.04em;margin-bottom:14px;">What We Cover</div>
+    <div class="eyebrow eyebrow-lg">What We Cover</div>
     <h2 class="section-title">Three sessions, February and March</h2>
     <!-- DATES: these three, and the matching options in the registration form
          below, are the only places a date appears. Change them together. -->
@@ -410,7 +412,7 @@ footer a{color:var(--navy);text-decoration:underline;}
 
 <section style="background:var(--ice);padding:64px 24px;">
   <div class="section-header" style="text-align:center;margin-bottom:34px;">
-    <div class="eyebrow" style="font-size:clamp(28px,4vw,42px);letter-spacing:0.04em;margin-bottom:14px;">How It Works</div>
+    <div class="eyebrow eyebrow-lg">How It Works</div>
     <h2 class="section-title">What to expect</h2>
   </div>
   <div style="max-width:820px;margin:0 auto;">
@@ -431,7 +433,7 @@ footer a{color:var(--navy);text-decoration:underline;}
 
 <section style="background:#fff;padding:64px 24px;">
   <div class="section-header" style="text-align:center;margin-bottom:30px;">
-    <div class="eyebrow" style="font-size:clamp(28px,4vw,42px);letter-spacing:0.04em;margin-bottom:14px;">Who It Is For</div>
+    <div class="eyebrow eyebrow-lg">Who It Is For</div>
     <h2 class="section-title">No experience assumed</h2>
   </div>
   <div style="max-width:820px;margin:0 auto;">

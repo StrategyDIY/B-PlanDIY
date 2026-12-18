@@ -68,6 +68,13 @@ a.nav-logo:hover span{color:var(--azure);}
    squeezes every child before it reaches the 1150px breakpoint, and a two-word
    button is the first thing to fold onto a second line. Measured wrapping from
    about 1390px down without this. */
+.nav-paid{font-size:14px;color:var(--grey);white-space:nowrap;}
+.nav-paid a{color:var(--navy);font-weight:600;text-decoration:underline;}
+.nav-paid a:hover{color:var(--azure);}
+/* The verify line is the first thing to drop when the row gets tight; the
+   same link is in the mobile menu below. */
+@media(max-width:1340px){.nav-paid{display:none;}}
+.nav-menu-verify{border-top:1px solid #E3E8F0;margin-top:4px;font-weight:600 !important;font-size:14px !important;}
 .nav-cta{background:var(--navy);color:#fff;padding:9px 22px;border-radius:6px;font-size:14px;font-weight:600;transition:opacity 0.15s;white-space:nowrap;flex-shrink:0;}
 .nav-cta:hover{opacity:0.88;}
 
@@ -316,9 +323,6 @@ a.nav-logo:hover span{color:var(--azure);}
    times would have made the page twice as long. The old .pricing-card rules
    are kept above: nothing uses them now, but the sample-plan page and the
    blog template share this stylesheet's shape and may yet. ---------------- */
-.free-band{max-width:1100px;margin:0 auto 26px;background:var(--pure-white);
-  border:1px solid var(--line);border-radius:16px;padding:26px 30px 28px;}
-.free-band .p-list{grid-template-columns:repeat(auto-fit,minmax(250px,1fr));}
 .tier-grid{max-width:1100px;margin:0 auto;display:grid;
   grid-template-columns:repeat(3,1fr);gap:22px;align-items:start;}
 .tier{background:var(--ice);border-radius:18px;overflow:hidden;display:flex;
@@ -340,13 +344,11 @@ a.nav-logo:hover span{color:var(--azure);}
 .tier .p-list li{font-size:14px;padding:8px 0;}
 @media(max-width:980px){
   .tier-grid{grid-template-columns:1fr;max-width:520px;}
-  .free-band{max-width:520px;padding:24px 24px 26px;}
-  .free-band .p-list{grid-template-columns:1fr;}
 }
 /* FINAL CTA */
-.final{background:var(--ice);padding:72px 24px;text-align:center;color:var(--navy);}
-.final h2{font-size:clamp(24px,4vw,36px);font-weight:800;margin-bottom:12px;letter-spacing:-0.02em;}
-.final p{font-size:16px;color:var(--slate);margin-bottom:32px;}
+.final{background:var(--white);border-top:1px solid var(--line);padding:72px 24px;text-align:center;color:var(--navy);}
+.final h2{font-size:clamp(24px,4vw,36px);font-weight:800;margin:0 auto 14px;letter-spacing:-0.02em;line-height:1.2;}
+.final p{font-size:16px;color:var(--slate);margin:0 auto 32px;max-width:620px;line-height:1.75;}
 
 footer{background:var(--white);border-top:1px solid var(--line);color:var(--grey);padding:28px 24px;text-align:center;font-size:13px;}
 footer a{color:var(--navy);text-decoration:underline;}
@@ -422,10 +424,12 @@ footer a{color:var(--navy);text-decoration:underline;}
     <a href="/resources">Resources</a>
     <a href="/blog/">Blog &amp; Stories</a>
   
+      <a class="nav-menu-verify" href="/verify.html">Already paid? Verify your email</a>
     </div>
   </details>
   <div class="nav-right">
-    <a href="/app" class="nav-cta">Open the app</a>
+    <span class="nav-paid">Already paid? <a href="https://b-plandiy.com/verify.html">Verify your email</a></span>
+    <a href="/app" class="nav-cta">Start free</a>
   </div>
 </nav>
 
@@ -466,11 +470,11 @@ footer a{color:var(--navy);text-decoration:underline;}
   <div class="section-header">
     <div class="eyebrow">See it in action</div>
     <h2 class="section-title section-title-sm">Watch a plan and cashflow built from scratch</h2>
-    <div class="section-sub">Just over a minute - start to finish.</div>
+    <div class="section-sub">A minute and a half - start to finish.</div>
   </div>
   <div class="demo-frame">
-    <video id="demoVideo" controls preload="none" playsinline poster="img/video-poster.jpg" crossorigin="anonymous">
-      <track id="demoCaptions" kind="captions" srclang="en" label="English" src="video/b-plandiy-demo.vtt" default>
+    <video id="demoVideo" controls preload="none" playsinline poster="img/video-poster-2.jpg" crossorigin="anonymous">
+      <track id="demoCaptions" kind="captions" srclang="en" label="English" src="video/b-plandiy-demo-2.vtt" default>
     </video>
     <button class="demo-play" id="demoPlay" aria-label="Play the B-PlanDIY demo video">
       <span>
@@ -478,7 +482,7 @@ footer a{color:var(--navy);text-decoration:underline;}
       </span>
     </button>
   </div>
-  <div class="demo-meta">1 min 4 sec &middot; captions available</div>
+  <div class="demo-meta">1 min 31 sec &middot; no sound needed</div>
 </section>
 
 <section class="walkthrough" id="steps">
@@ -575,21 +579,8 @@ footer a{color:var(--navy);text-decoration:underline;}
 
 <!-- PRICING -->
 <section class="pricing" id="pricing">
-  <div class="section-header">
+  <div class="section-header" style="text-align:center;margin-bottom:34px;">
     <div class="eyebrow eyebrow-lg">Simple Pricing</div>
-    <h2 class="section-title section-title-sm">$79 &mdash; the full AI for three months, from the first question to the finished plan</h2>
-    <p class="section-sub">The full AI means help on every question as you work and Generate Plan to pull the whole thing together at the end. Three months is the one most people take, because a plan usually changes once someone else has read it. Build the plan and the 12-month forecast first and decide after &mdash; three AI suggestions are included to try.</p>
-  </div>
-
-  <div class="free-band">
-    <div class="p-body-title">Free &mdash; no payment, no sign-up</div>
-    <ul class="p-list">
-      <li><span class="p-check">&#10003;</span> Simple 5-step business plan wizard</li>
-      <li><span class="p-check">&#10003;</span> 12-month profit statement and cashflow forecast on screen, with graphs and What If analysis</li>
-      <li><span class="p-check">&#10003;</span> Save, return, and back up or restore your data</li>
-      <li><span class="p-check">&#10003;</span> Your information saves on your own device, not our servers</li>
-      <li><span class="p-check">&#10003;</span> Three AI suggestions free to try &mdash; your target customer, the size of your market, and a starting set of figures for the forecast</li>
-    </ul>
   </div>
 
   <div class="tier-grid">
@@ -687,10 +678,10 @@ footer a{color:var(--navy);text-decoration:underline;}
   var btn=document.getElementById('demoPlay'), vid=document.getElementById('demoVideo');
   if(!btn||!vid)return;
   btn.addEventListener('click',function(){
-    // Source is attached on click, so the 4.5MB file is never fetched by
+    // Source is attached on click, so the 8MB file is never fetched by
     // visitors who do not press play.
     if(!vid.getAttribute('src')){
-      vid.setAttribute('src','video/b-plandiy-demo.mp4');
+      vid.setAttribute('src','video/b-plandiy-demo-2.mp4');
       vid.load();
     }
     btn.style.display='none';
