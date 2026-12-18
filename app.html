@@ -5342,7 +5342,7 @@ function App(){
             {onPhone
               ? <li>Move it somewhere safe &mdash; share it to your cloud drive, or email it to yourself. Files in Downloads can be cleared by the phone.</li>
               : <li>Move it somewhere safe - a documents folder, cloud drive, or email it to yourself.</li>}
-            <li>If you ever lose your plan, come back here and click <strong>Import a backup</strong> at the bottom of the screen, then choose this file.</li>
+            <li>If you ever lose your plan, come back here and click <strong>Restore my plan</strong> at the bottom of the screen, then choose this file.</li>
             <li>Save a fresh backup whenever you make significant changes.</li>
             {onPhone&&<li><strong>Can&rsquo;t find it?</strong> Some apps open links in their own browser, which blocks downloads. Open b-plandiy.com in Safari or Chrome directly and try again.</li>}
           </ul>
@@ -7641,10 +7641,10 @@ function App(){
           <div>
             <strong>Your plan is saved on this device as you type.</strong> We never see it and
             keep no copy &mdash; that is what keeps it private, but it also means this browser is
-            the only place it exists. Download a backup whenever you finish a session.
+            the only place it exists. Back up your plan whenever you finish a session.
           </div>
           <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
-            <button style={Object.assign({},act,{background:"#01236D",color:"#fff",border:"none"})} onClick={function(){dismissStorageNote();exportData();}}>Download a backup</button>
+            <button style={Object.assign({},act,{background:"#01236D",color:"#fff",border:"none"})} onClick={function(){dismissStorageNote();exportData();}}>Back up my plan</button>
             <button style={Object.assign({},act,{background:"none",color:"#01236D",border:"1px solid #CFE0F2"})} onClick={dismissStorageNote}>Got it</button>
           </div>
         </div>
@@ -7652,13 +7652,13 @@ function App(){
       {saveBroke&&(
         <div role="alert" style={Object.assign({},bar,{background:"#FDEEEB",border:"1px solid #F2CFC7",color:"#8C3A2B"})}>
           <span aria-hidden="true" style={{flexShrink:0,fontWeight:700}}>!</span>
-          <span><strong>Your work is no longer being saved on this device.</strong> The browser has run out of room. Download a backup now, then remove your logo or start a new plan to free space.</span>
+          <span><strong>Your work is no longer being saved on this device.</strong> The browser has run out of room. Back up your plan now, then remove your logo or start a new plan to free space.</span>
         </div>
       )}
       {staleTab&&(
         <div role="alert" style={Object.assign({},bar,{background:"#FBF4E6",border:"1px solid #E8D6AC",color:"#7A5E18"})}>
           <span aria-hidden="true" style={{flexShrink:0,fontWeight:700}}>!</span>
-          <span><strong>This plan was changed in another tab.</strong> To avoid overwriting that work, download a backup here, then reload this page to pick up the newer version.</span>
+          <span><strong>This plan was changed in another tab.</strong> To avoid overwriting that work, back up your plan here, then reload this page to pick up the newer version.</span>
         </div>
       )}
     </div>);
@@ -7810,7 +7810,7 @@ function App(){
     return (
       <div style={{fontSize:12.5,color:"#5A6C7E",lineHeight:1.6,margin:"0 0 14px"}}>
         These are finished documents &mdash; they cannot be loaded back into the app.{" "}
-        <button style={lnk} onClick={exportData}>Download a backup</button>{" "}
+        <button style={lnk} onClick={exportData}>Back up my plan</button>{" "}
         if you want to carry on working on this later.
       </div>
     );
@@ -7844,7 +7844,7 @@ function App(){
     var ic={flexShrink:0};
     return (<>
       <span className="bpd-tip" style={wrap}>
-        <button style={save} onClick={exportData} aria-describedby="bpd-tip-backup"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download a backup</button>
+        <button style={save} onClick={exportData} aria-describedby="bpd-tip-backup"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Back up my plan</button>
         <span className="bpd-tip-msg" role="tooltip" id="bpd-tip-backup">Your plan is saved in this browser only, and will be lost if you or your settings clear your browsing data. This downloads a restore file you keep yourself.</span>
       </span>
       {SavedNote()}
@@ -7866,7 +7866,7 @@ function App(){
       <div className="bpd-overlay" role="dialog" aria-modal="true" aria-label="Clear this plan" style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"rgba(1,35,109,0.45)",display:"flex",alignItems:"center",justifyContent:"center",padding:16,zIndex:9999}} onClick={function(){setShowClear(false);}}>
         <div ref={dlgRef} style={{background:"#fff",borderRadius:12,maxWidth:520,width:"100%",padding:"24px 26px",boxShadow:"0 10px 40px rgba(0,0,0,0.25)"}} onClick={function(e){e.stopPropagation();}}>
           <div style={{fontSize:18,fontWeight:700,color:"#01236D",marginBottom:8}}>Clear this plan</div>
-          <div style={{fontSize:14.5,color:"#29384A",lineHeight:1.6,marginBottom:16}}>Download a backup first if you want to keep this work &mdash; once it is cleared there is no way to get it back.</div>
+          <div style={{fontSize:14.5,color:"#29384A",lineHeight:1.6,marginBottom:16}}>Back up your plan first if you want to keep this work &mdash; once it is cleared there is no way to get it back.</div>
           <button style={Object.assign({},opt,{background:"#EAF0F9",border:"1px solid #CFE0F2",color:"#01236D"})} onClick={function(){setShowClear(false);startOver(true);}}>
             Clear the plan, keep my AI access
             <div style={{fontSize:13,fontWeight:400,color:"#5A6C7E",marginTop:4,lineHeight:1.5}}>For starting another plan on your own computer. Your AI stays switched on.</div>
@@ -7890,14 +7890,18 @@ function App(){
     // one never reads as a sibling of the two that are safe to press.
     var pill={fontFamily:"inherit",fontSize:13,fontWeight:700,padding:"9px 15px",borderRadius:999,
       cursor:"pointer",whiteSpace:"nowrap",display:"inline-flex",alignItems:"center",gap:7};
-    var quiet=Object.assign({},pill,{background:"#fff",border:"1px solid #E3E8F0",color:"#5A6C7E"});
-    var blue=Object.assign({},pill,{background:"#fff",border:"1px solid #CFE0F2",color:"#01236D"});
+    // White on a near-white page put these at the same weight as the form
+    // fields above, so the row read as more of the card rather than as
+    // controls. Restore takes the same ice fill as Back up my plan in the
+    // header - they are a pair - and feedback gets a lighter neutral.
+    var quiet=Object.assign({},pill,{background:"#F1F4F9",border:"1px solid #DDE4EE",color:"#5A6C7E"});
+    var blue=Object.assign({},pill,{background:"#EAF0F9",border:"1px solid #CFE0F2",color:"#01236D"});
     var red=Object.assign({},pill,{background:"#FDEEEB",border:"1px solid #F2CFC7",color:"#B14A38"});
     var ic={flexShrink:0};
     return (
       <div style={{padding:"14px 0 4px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
         <span style={{display:"inline-flex",gap:10,flexWrap:"wrap"}}>
-          <button style={blue} onClick={importData}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Import a backup</button>
+          <button style={blue} onClick={importData}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Restore my plan</button>
           <button style={quiet} onClick={function(){setShowFeedback(true);}}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Give feedback</button>
         </span>
         <button style={red} onClick={function(){setShowClear(true);}}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>Clear plan</button>
