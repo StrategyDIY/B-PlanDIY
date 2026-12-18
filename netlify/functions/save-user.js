@@ -44,7 +44,7 @@ function tierFor(paid) {
 // Tier and SupportSessionsUsed are new columns. Until they exist on the Users
 // table, Airtable rejects the whole write with a 422, which would lose the
 // record. An unknown-field rejection is retried once without them.
-const NEW_FIELDS = ['Tier', 'SupportSessionsUsed'];
+const NEW_FIELDS = ['Tier', 'SupportSessionsUsed', 'LastSessionId'];
 
 // Set these in the Netlify environment once the booking page and the business
 // WhatsApp link exist. While they are empty the receipt simply does not carry
@@ -272,14 +272,25 @@ exports.handler = async (event) => {
       }
     }
 
-    // Same rule as the webhook: a flat period from today, not an extension of
-    // what is left. See the note there - it keeps a repeat submission or a
-    // retried webhook from compounding the expiry. And, as there, never
-    // shorten access already paid for: a three-month customer who buys the
-    // one-month tier keeps whichever date is later.
+    // Same rule as the webhook: the period is added to whatever access the
+    // customer still has, and any one payment is only ever added once. See the
+    // note there for why the session id is what makes stacking safe.
+    const sessionId = String((paid && paid.id) || '');
+    const ef = (existing && existing.fields) || {};
+    const priorExpiry = Number(ef.ExpiryTimestamp || 0);
+    const priorSession = String(ef.LastSessionId || '');
+    const samePayment = priorSession
+      ? (sessionId !== '' && priorSession === sessionId)
+      : String(ef.PaymentDate || '') === paymentDate;
+
     let expiryTimestamp = Date.now() + spec.days * 24 * 60 * 60 * 1000;
-    const priorExpiry = Number((existing && existing.fields && existing.fields.ExpiryTimestamp) || 0);
-    if (priorExpiry > expiryTimestamp) expiryTimestamp = priorExpiry;
+    let extended = false;
+    if (existing && samePayment) {
+      if (priorExpiry) expiryTimestamp = priorExpiry;
+    } else if (priorExpiry > Date.now()) {
+      expiryTimestamp = priorExpiry + spec.days * 24 * 60 * 60 * 1000;
+      extended = true;
+    }
     const expiryDate = new Date(expiryTimestamp).toDateString();
 
     // Update the webhook's row where there is one, so the details only this
@@ -293,7 +304,8 @@ exports.handler = async (event) => {
       ExpiryTimestamp: expiryTimestamp,
       ReminderSent: false,
       Referral: data.referral || (existing && existing.fields.Referral) || '',
-      Tier: tier.key
+      Tier: tier.key,
+      LastSessionId: sessionId
     };
     if (spec.support) fields.SupportSessionsUsed = 0;
 
@@ -401,7 +413,7 @@ exports.handler = async (event) => {
             </div>
             <div style="background:#fff;padding:32px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px;">
               <p style="font-size:16px;">Hi ${esc(data.name)},</p>
-              <p style="font-size:15px;color:#374151;">Thanks for signing up to B-PlanDIY. Your ${spec.period} is now active.</p>
+              <p style="font-size:15px;color:#374151;">${extended ? `Thanks - your ${spec.period} has been added to the access you already had.` : `Thanks for signing up to B-PlanDIY. You now have ${spec.period}.`}</p>
               <p style="font-size:15px;color:#374151;">Your access expires on <strong>${expiryDate}</strong>.</p>
               <div style="text-align:center;margin:28px 0;">
                 <a href="https://b-plandiy.com/app.html" style="background:#d0b16f;color:#fff;padding:14px 32px;border-radius:8px;font-weight:700;font-size:16px;text-decoration:none;">Go to the app</a>

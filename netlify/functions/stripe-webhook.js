@@ -65,7 +65,7 @@ function resolveTier(session) {
 // Users table, Airtable rejects the whole write with a 422 and the customer
 // record is lost - the exact failure this function exists to prevent. So an
 // unknown-field rejection is retried once without them.
-const NEW_FIELDS = ['Tier', 'SupportSessionsUsed'];
+const NEW_FIELDS = ['Tier', 'SupportSessionsUsed', 'LastSessionId'];
 
 async function airtableWrite(url, method, fields) {
   function send(f) {
@@ -198,20 +198,20 @@ exports.handler = async (event) => {
   const amountPaid = Number(session.amount_total || 0) / 100;
   const currency = String(session.currency || 'nzd').toUpperCase();
 
-  // Deliberately a flat period from today rather than an extension of any
-  // remaining access. Neither this function nor save-user records which payment
-  // it has already applied, and both can run more than once for a single one -
-  // Stripe retries webhook deliveries, and a customer can resubmit the thank-you
-  // form. Adding to the existing expiry would compound on every repeat; setting
-  // it makes a repeat harmless.
+  // A purchase adds its full period to whatever access the customer already
+  // has, so buying twice delivers both periods whichever order the tiers are
+  // bought in. The rule this replaced set a flat period from today and then
+  // took the later of that and the existing expiry, which meant a three-month
+  // customer who went on to buy the one-month tier paid $29 for nothing.
   //
-  // With three tiers that rule gained an edge it did not have when there was
-  // one price: a three-month customer with 80 days left who bought the
-  // one-month tier would have been cut back to 30. So the renewal below takes
-  // the later of the existing expiry and the new period, which keeps the
-  // repeat-safe property and removes the trap.
+  // Stacking is only safe because the row records which payment produced the
+  // date. Both this function and save-user can run more than once for a single
+  // payment - Stripe retries webhook deliveries, and a customer can resubmit
+  // the thank-you form - and without that guard one purchase would be counted
+  // twice. See the renewal branch below.
   let expiryTimestamp = Date.now() + spec.days * 24 * 60 * 60 * 1000;
   const paymentDate = new Date().toISOString().slice(0, 10);
+  const sessionId = String(session.id || '');
 
   if (tier.guessed) {
     await alertSupport('Payment at an unexpected amount', [
@@ -240,16 +240,34 @@ exports.handler = async (event) => {
     // where it was, and ReminderSent stayed true, so they were never reminded
     // again either. Now the row is moved forward instead.
     if (prior) {
-      // Never shorten access that has already been paid for: see the note on
-      // the flat period above.
-      const priorExpiry = Number((prior.fields || {}).ExpiryTimestamp || 0);
-      if (priorExpiry > expiryTimestamp) expiryTimestamp = priorExpiry;
+      // Is this a fresh payment, or the same one arriving a second time? A
+      // recorded session id that differs is proof of a separate purchase. On a
+      // row written before LastSessionId existed there is nothing to compare,
+      // so fall back to the payment date: a Stripe retry or a thank-you form
+      // submission lands on the same day, a genuine repeat usually does not.
+      // Where it cannot tell, it does not stack - granting too little can be
+      // put right by hand, granting too much is given away silently.
+      const pf = prior.fields || {};
+      const priorExpiry = Number(pf.ExpiryTimestamp || 0);
+      const priorSession = String(pf.LastSessionId || '');
+      const samePayment = priorSession
+        ? (sessionId !== '' && priorSession === sessionId)
+        : String(pf.PaymentDate || '') === paymentDate;
+
+      if (samePayment) {
+        // Already applied once. Leave the date where it is.
+        if (priorExpiry) expiryTimestamp = priorExpiry;
+      } else if (priorExpiry > Date.now()) {
+        // Access is still running: add this period to the end of it.
+        expiryTimestamp = priorExpiry + spec.days * 24 * 60 * 60 * 1000;
+      }
 
       const renewFields = {
         PaymentDate: paymentDate,
         ExpiryTimestamp: expiryTimestamp,
         ReminderSent: false,
-        Tier: tier.key
+        Tier: tier.key,
+        LastSessionId: sessionId
       };
       if (spec.support) renewFields.SupportSessionsUsed = 0;
 
@@ -293,7 +311,8 @@ exports.handler = async (event) => {
       ExpiryTimestamp: expiryTimestamp,
       ReminderSent: false,
       Referral: 'stripe-webhook',
-      Tier: tier.key
+      Tier: tier.key,
+      LastSessionId: sessionId
     };
     if (spec.support) newFields.SupportSessionsUsed = 0;
 
