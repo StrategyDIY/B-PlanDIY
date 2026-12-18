@@ -415,6 +415,10 @@ exports.handler = async (event) => {
               <p style="font-size:16px;">Hi ${esc(data.name)},</p>
               <p style="font-size:15px;color:#374151;">${extended ? `Thanks - your ${spec.period} has been added to the access you already had.` : `Thanks for signing up to B-PlanDIY. You now have ${spec.period}.`}</p>
               <p style="font-size:15px;color:#374151;">Your access expires on <strong>${expiryDate}</strong>.</p>
+              <!-- The one thing a new customer is not told anywhere they will
+                   re-read it. The thank-you page says it too, but that page is
+                   post-payment and cannot be navigated back to. This email can. -->
+              <p style="font-size:14px;color:#6b7280;line-height:1.6;">Your plan saves in your own browser, not on our servers &mdash; so use <strong>Back up my plan</strong> in the app whenever you finish. <a href="https://b-plandiy.com/resources#storage" style="color:#1B4FA8;">How to keep it safe</a>.</p>
               <div style="text-align:center;margin:28px 0;">
                 <a href="https://b-plandiy.com/app.html" style="background:#d0b16f;color:#fff;padding:14px 32px;border-radius:8px;font-weight:700;font-size:16px;text-decoration:none;">Go to the app</a>
               </div>
