@@ -148,6 +148,10 @@ a.nav-logo:hover span{color:var(--azure);}
 .eyebrow{font-size:12px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--grey);margin-bottom:10px;}
 .eyebrow-lg{font-size:clamp(15px,1.8vw,19px);font-weight:700;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:12px;color:var(--navy);opacity:0.55;}
 .section-title{font-size:clamp(28px,4vw,42px);font-weight:800;color:var(--navy);letter-spacing:-0.02em;line-height:1.2;}
+/* 42px was shouting next to a 132px page header. */
+.section-title{font-size:clamp(21px,2.6vw,30px);margin:0;}
+.title-row{display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;}
+@media(max-width:560px){.title-row{gap:12px;}}
 .section-sub{font-size:15px;color:var(--grey);margin-top:10px;}
 
 .step-row{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center;max-width:1000px;margin:0 auto 80px;}
@@ -366,16 +370,18 @@ footer a{color:var(--navy);text-decoration:underline;}
 </nav>
 
 <section class="hero">
-  <div class="hero-block hero-row">
+  <div class="hero-block">
     <div class="hero-headline">Seminars</div>
-    <a href="#register" class="hero-cta" data-seminar="open">Register</a>
   </div>
 </section>
 
 <section style="background:#fff;padding:64px 24px;">
   <div class="section-header" style="text-align:center;margin-bottom:40px;">
     <div class="eyebrow eyebrow-lg">What We Cover</div>
-    <h2 class="section-title">Three sessions, February and March</h2>
+    <div class="title-row">
+      <h2 class="section-title">Three sessions, February and March</h2>
+      <a href="#register" class="hero-cta" data-seminar="open">Register</a>
+    </div>
     <!-- DATES: these three, and the matching options in the registration form
          below, are the only places a date appears. Change them together. -->
   </div>

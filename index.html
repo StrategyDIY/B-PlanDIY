@@ -140,8 +140,8 @@ a.nav-logo:hover span{color:var(--azure);}
 /* STEP WALKTHROUGH */
 .walkthrough{padding:80px 24px;background:var(--white);}
 .section-header{text-align:center;margin-bottom:56px;}
-.eyebrow-lg{font-size:clamp(15px,1.8vw,19px);font-weight:700;letter-spacing:0.12em;margin-bottom:12px;color:var(--navy);opacity:0.55;}
 .eyebrow{font-size:12px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--grey);margin-bottom:10px;}
+.eyebrow-lg{font-size:clamp(15px,1.8vw,19px);font-weight:700;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:12px;color:var(--navy);opacity:0.55;}
 .section-title-sm{font-size:clamp(21px,3.2vw,34px);}
 .section-title{font-size:clamp(28px,4vw,42px);font-weight:800;color:var(--navy);letter-spacing:-0.02em;line-height:1.2;}
 .section-sub{font-size:15px;color:var(--grey);margin-top:10px;}
@@ -474,7 +474,9 @@ footer a{color:var(--navy);text-decoration:underline;}
   </div>
   <div class="demo-frame">
     <video id="demoVideo" controls preload="none" playsinline poster="img/video-poster-2.jpg" crossorigin="anonymous">
-      <track id="demoCaptions" kind="captions" srclang="en" label="English" src="video/b-plandiy-demo-2.vtt" default>
+      <!-- No <track>: the captions are burned into the picture, so a caption
+           track renders a second copy on top of them. The .vtt is still in
+           Video/ as a transcript if it is ever wanted. -->
     </video>
     <button class="demo-play" id="demoPlay" aria-label="Play the B-PlanDIY demo video">
       <span>
@@ -664,7 +666,7 @@ footer a{color:var(--navy);text-decoration:underline;}
 <!-- FINAL CTA -->
 <section class="final">
   <h2>Ready to give your business clear direction?</h2>
-  <p>Stop putting it off. Most small business owners finish in under an hour &mdash; open step 1 and build your plan and your forecast together. The full AI &mdash; help on every question, right through to the finished plan &mdash; starts at $29.</p>
+  <p>Stop putting it off. Most small business owners finish in under an hour. The full AI &mdash; help on every question, through to the finished plan &mdash; starts at $29.</p>
   <a href="/app" class="btn-primary">Start free</a>
 </section>
 

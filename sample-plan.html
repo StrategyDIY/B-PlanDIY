@@ -52,6 +52,7 @@
 html{scroll-behavior:smooth;}
 :root{--navy:#01236D;--azure:#1B4FA8;--steel:#7A93B8;--gold:#D0B16F;--ice:#EAF0F9;--line:#E3E8F0;--slate:#29384A;--white:#FCFCFA;--grey:#5A6C7E;--dark:#29384A;--pure-white:#ffffff;--pos:#1F7A7C;--neg:#B14A38}
 body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--dark);background:var(--white);line-height:1.6;}
+a{color:inherit;text-decoration:none;}
 
 /* NAV */
 nav{background:var(--white);border-bottom:1px solid #E3E8F0;padding:0 24px;position:sticky;top:0;z-index:100;display:flex;align-items:center;justify-content:space-between;height:84px;}
@@ -132,7 +133,7 @@ footer{background:var(--white);border-top:1px solid var(--line);color:var(--grey
 footer a{color:var(--navy);text-decoration:underline;}
 /* Band trimmed by 2cm. The text is given more width rather than a smaller
    font, so the headline and lede use fewer lines and still sit comfortably. */
-.sample-intro{background:var(--ice);padding:0 24px;text-align:center;height:244px;display:flex;flex-direction:column;justify-content:center;}
+.sample-intro{background:var(--ice);padding:0 24px;text-align:center;height:132px;display:flex;flex-direction:column;justify-content:center;}
 .sample-intro .eyebrow{font-size:12px;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:var(--grey);margin-bottom:10px;}
 .sample-intro h1{font-size:clamp(26px,3.4vw,38px);font-weight:800;color:var(--navy);letter-spacing:-0.02em;line-height:1.22;max-width:1040px;margin:0 auto;}
 .sample-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:24px;}
@@ -284,11 +285,7 @@ table.cf tr.hl td{background:#1F7A7C;color:#fff;font-weight:700;}
 </nav>
 
 <section class="sample-intro">
-  <h1>An example of an integrated business plan and cashflow forecast produced by B-PlanDIY</h1>
-  <div class="sample-actions">
-    <a class="primary" href="/app">Create your own &rarr;</a>
-    <a class="ghost" href="/#demo">Watch it being built</a>
-  </div>
+  <h1>Sample Output</h1>
 </section>
 
 <div class="doc-wrap">
