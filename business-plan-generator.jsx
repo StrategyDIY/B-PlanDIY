@@ -1753,12 +1753,29 @@ export default function App(){
   var showOutputState=useState(false);var showOutput=showOutputState[0];var setShowOutput=showOutputState[1];
   var planFailedState=useState(false);var planFailed=planFailedState[0];var setPlanFailed=planFailedState[1];
   var showBackupHelpState=useState(false);var showBackupHelp=showBackupHelpState[0];var setShowBackupHelp=showBackupHelpState[1];
+  // The clock shown beside the backup button, so the automatic save is
+  // visible rather than silent. Seeded to " " when a plan is already in
+  // storage at load: saved, but we do not know when.
+  var savedAtState=useState(function(){try{return localStorage.getItem(STORAGE_KEY)?" ":"";}catch(e){return "";}});var savedAt=savedAtState[0];var setSavedAt=savedAtState[1];
+  var showClearState=useState(false);var showClear=showClearState[0];var setShowClear=showClearState[1];
+  // The one-time explanation of where the plan lives. Shown after they have
+  // typed something real, never on arrival: before anyone has invested
+  // anything there is nothing to protect and no reason to read it. The
+  // previous full-screen welcome overlay was removed for exactly that.
+  var showStorageNoteState=useState(false);var showStorageNote=showStorageNoteState[0];var setShowStorageNote=showStorageNoteState[1];
+  var seenNoteRef=useRef(true);
+  // When a backup file was last downloaded. Distinct from the save clock
+  // above in every way that matters: this one is the copy the customer
+  // holds, and the only one that survives a cleared browser.
+  var lastBackupState=useState(0);var lastBackup=lastBackupState[0];var setLastBackup=lastBackupState[1];
+  var baseVolRef=useRef(null);
 
   // Storage health. saveBrokeRef mirrors the state so saveToStorage, which runs
   // on every keystroke, can test it without forcing a re-render each time.
   var saveBrokeState=useState(false);var saveBroke=saveBrokeState[0];var setSaveBroke=saveBrokeState[1];
   var saveBrokeRef=useRef(false);
   var saveRev=useRef(0);
+  var lastSavedRef=useRef(0);
   var staleTabState=useState(false);var staleTab=staleTabState[0];var setStaleTab=staleTabState[1];
   // Bumped whenever fdRef is filled from outside the form - the intake, an
   // import. Step 1's fields are uncontrolled (defaultValue, read once on
@@ -2566,11 +2583,54 @@ export default function App(){
   // overwrite each other without either showing anything; now the second tab
   // notices the stored revision has moved past its own and says so instead of
   // clobbering the work.
+  // Total length of everything typed into the plan. Used only to tell a
+  // started plan from an untouched one.
+  function typedVolume(f){
+    var n=0;
+    for(var k in f){
+      if(k.charAt(0)==="_")continue;
+      var v=f[k];
+      if(typeof v==="string")n+=v.trim().length;
+    }
+    return n;
+  }
+
+  // Deliberately vague past a week. A customer does not need the date, they
+  // need to feel how long it has been.
+  function backupAge(ms){
+    if(!ms)return "never";
+    var d=Math.floor((Date.now()-ms)/86400000);
+    if(d<=0)return "today";
+    if(d===1)return "yesterday";
+    if(d<7)return d+" days ago";
+    if(d<14)return "a week ago";
+    return Math.floor(d/7)+" weeks ago";
+  }
+
+  // "2:47pm" - the form the saved note shows.
+  function clockOf(ms){
+    var d=new Date(ms);var h=d.getHours();var m=d.getMinutes();
+    var ap=h<12?"am":"pm";var h12=h%12;if(h12===0)h12=12;
+    return h12+":"+(m<10?"0":"")+m+ap;
+  }
+
   function saveToStorage(){
     try{
       saveRev.current=saveRev.current+1;
       var payload=Object.assign({},fdRef.current,{_rev:saveRev.current});
       localStorage.setItem(STORAGE_KEY,JSON.stringify(payload));
+      // Kept in a ref, not state: the form inputs are uncontrolled on
+      // purpose, and a setState here would re-render the whole app on
+      // every keystroke. The timer below picks the value up. The one
+      // state write is on the first save, so the note appears at once.
+      var firstSave=!lastSavedRef.current;
+      lastSavedRef.current=Date.now();
+      if(firstSave)setSavedAt(clockOf(lastSavedRef.current));
+      if(!seenNoteRef.current&&baseVolRef.current!==null&&
+         typedVolume(fdRef.current)-baseVolRef.current>25){
+        seenNoteRef.current=true;   // only ever once per browser
+        setShowStorageNote(true);
+      }
       if(saveBrokeRef.current){saveBrokeRef.current=false;setSaveBroke(false);}
       return true;
     }catch(e){
@@ -2578,6 +2638,27 @@ export default function App(){
       return false;
     }
   }
+
+  // Baseline for the explainer: how much had been typed when this session
+  // started. Firing on an absolute volume would catch the fields that come
+  // pre-filled, so the test is what THIS person has added since.
+  useEffect(function(){
+    try{ seenNoteRef.current=!!localStorage.getItem("bpd_seen_storage_note"); }catch(e){ seenNoteRef.current=true; }
+    try{ setLastBackup(parseInt(localStorage.getItem("bpd_last_backup")||"0",10)||0); }catch(e){}
+    baseVolRef.current=typedVolume(fdRef.current);
+  },[]);
+
+  // Moves the saved clock on without the save itself re-rendering.
+  // setSavedAt with an unchanged value is a no-op in React, so this costs a
+  // comparison every ten seconds and re-renders only when the minute moves.
+  useEffect(function(){
+    var id=setInterval(function(){
+      if(!lastSavedRef.current)return;
+      var t=clockOf(lastSavedRef.current);
+      setSavedAt(function(prev){return prev===t?prev:t;});
+    },10000);
+    return function(){clearInterval(id);};
+  },[]);
 
   // Another tab has written since we last did. Checked on focus and on the
   // storage event rather than on every keystroke, which would cost a parse per
@@ -4849,8 +4930,14 @@ export default function App(){
     setFbDone(true);
   }
 
-  function startOver(){
-    if(!window.confirm("Start a new plan?\n\nThis clears everything you have entered. Your access to the app is kept, so you can carry straight on.\n\nIf you have not exported a backup, cancel and do that first."))return;
+  function dismissStorageNote(){
+    seenNoteRef.current=true;
+    try{localStorage.setItem("bpd_seen_storage_note","1");}catch(e){}
+    setShowStorageNote(false);
+  }
+
+  function startOver(skipConfirm){
+    if(!skipConfirm&&!window.confirm("Start a new plan?\n\nThis clears everything you have entered. Your access to the app is kept, so you can carry straight on.\n\nIf you have not exported a backup, cancel and do that first."))return;
     fdRef.current={};
     try{localStorage.removeItem(STORAGE_KEY);localStorage.removeItem("bpg_step");}catch(e){}
     setStep(0);setShowOutput(false);setPlanHtml("");setLiveRows([]);
@@ -4860,16 +4947,17 @@ export default function App(){
 
   // For a shared or public computer: removes the plan AND the access token, so
   // nothing of this person is left behind for whoever uses the machine next.
-  function clearDevice(){
+  function clearDevice(skipConfirm){
     // Wording changed when the app became free: clearing no longer locks anyone
     // out of the app, only of the AI features they have paid for.
-    if(!window.confirm("Clear everything from this computer?\n\nThis removes your plan and your AI access from this browser. The app and the forecast stay free to use, but to switch the AI features back on you will need to enter your email at b-plandiy.com/verify.html.\n\nUse this on a shared or public computer. Export a backup first if you want to keep your work."))return;
+    if(!skipConfirm&&!window.confirm("Clear everything from this computer?\n\nThis removes your plan and your AI access from this browser. The app and the forecast stay free to use, but to switch the AI features back on you will need to enter your email at b-plandiy.com/verify.html.\n\nUse this on a shared or public computer. Export a backup first if you want to keep your work."))return;
     try{
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem("bpg_step");
       localStorage.removeItem("bpd_access_expiry");
       localStorage.removeItem("bpd_access_token");
       localStorage.removeItem("bpd_seen_welcome");
+      localStorage.removeItem("bpd_seen_storage_note");
       localStorage.removeItem("bpd_seen_finances");
       localStorage.removeItem("bpd_intake_done");   // set by earlier builds
       localStorage.removeItem("bpg_admin_msg");
@@ -4901,6 +4989,8 @@ export default function App(){
       setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
       setBackupName(fname);
       setShowBackupHelp(true);
+      try{ localStorage.setItem("bpd_last_backup",String(Date.now())); }catch(e){}
+      setLastBackup(Date.now());
       track("backup_saved",{});
     }catch(e){alert("Could not create the backup file. Please try again.");}
   }
@@ -4919,6 +5009,10 @@ export default function App(){
           var data=JSON.parse(reader.result);
           if(!data||typeof data!=="object"||Array.isArray(data))throw new Error("bad shape");
           if(!window.confirm("This will replace everything currently in the app with the contents of your backup file. Continue?"))return;
+          // Someone restoring a backup has a backup file in their hand, so
+          // they already know where their plan lives. Do not explain it.
+          seenNoteRef.current=true;
+          try{localStorage.setItem("bpd_seen_storage_note","1");}catch(e){}
           delete data._README; delete data._HOW_TO_RESTORE;
           // Backups taken before the registration checkbox existed need the
           // same one-time inference as plans loaded from storage.
@@ -4993,7 +5087,7 @@ export default function App(){
             {onPhone
               ? <li>Move it somewhere safe &mdash; share it to your cloud drive, or email it to yourself. Files in Downloads can be cleared by the phone.</li>
               : <li>Move it somewhere safe - a documents folder, cloud drive, or email it to yourself.</li>}
-            <li>If you ever lose your plan, come back here and click <strong>Import data</strong> at the bottom of the screen, then choose this file.</li>
+            <li>If you ever lose your plan, come back here and click <strong>Import a backup</strong> at the bottom of the screen, then choose this file.</li>
             <li>Save a fresh backup whenever you make significant changes.</li>
             {onPhone&&<li><strong>Can&rsquo;t find it?</strong> Some apps open links in their own browser, which blocks downloads. Open b-plandiy.com in Safari or Chrome directly and try again.</li>}
           </ul>
@@ -7284,18 +7378,32 @@ export default function App(){
   function StorageWarnings(){
     var bar={fontFamily:"inherit",fontSize:13.5,lineHeight:1.5,padding:"11px 14px",
       borderRadius:8,marginBottom:10,display:"flex",alignItems:"flex-start",gap:10};
-    if(!saveBroke&&!staleTab)return null;
+    if(!saveBroke&&!staleTab&&!showStorageNote)return null;
+    var act={fontFamily:"inherit",fontSize:13,fontWeight:700,padding:"8px 14px",borderRadius:6,cursor:"pointer",whiteSpace:"nowrap"};
     return (<div style={{marginBottom:4}}>
+      {showStorageNote&&(
+        <div style={Object.assign({},bar,{background:"#EAF0F9",border:"1px solid #CFE0F2",color:"#01236D",flexDirection:"column",alignItems:"stretch",gap:10})}>
+          <div>
+            <strong>Your plan is saved on this device as you type.</strong> We never see it and
+            keep no copy &mdash; that is what keeps it private, but it also means this browser is
+            the only place it exists. Download a backup whenever you finish a session.
+          </div>
+          <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+            <button style={Object.assign({},act,{background:"#01236D",color:"#fff",border:"none"})} onClick={function(){dismissStorageNote();exportData();}}>Download a backup</button>
+            <button style={Object.assign({},act,{background:"none",color:"#01236D",border:"1px solid #CFE0F2"})} onClick={dismissStorageNote}>Got it</button>
+          </div>
+        </div>
+      )}
       {saveBroke&&(
         <div role="alert" style={Object.assign({},bar,{background:"#FDEEEB",border:"1px solid #F2CFC7",color:"#8C3A2B"})}>
           <span aria-hidden="true" style={{flexShrink:0,fontWeight:700}}>!</span>
-          <span><strong>Your work is no longer being saved on this device.</strong> The browser has run out of room. Save a backup file now, then remove your logo or start a new plan to free space.</span>
+          <span><strong>Your work is no longer being saved on this device.</strong> The browser has run out of room. Download a backup now, then remove your logo or start a new plan to free space.</span>
         </div>
       )}
       {staleTab&&(
         <div role="alert" style={Object.assign({},bar,{background:"#FBF4E6",border:"1px solid #E8D6AC",color:"#7A5E18"})}>
           <span aria-hidden="true" style={{flexShrink:0,fontWeight:700}}>!</span>
-          <span><strong>This plan was changed in another tab.</strong> To avoid overwriting that work, save a backup here, then reload this page to pick up the newer version.</span>
+          <span><strong>This plan was changed in another tab.</strong> To avoid overwriting that work, download a backup here, then reload this page to pick up the newer version.</span>
         </div>
       )}
     </div>);
@@ -7436,6 +7544,39 @@ export default function App(){
     );
   }
 
+  // A finished Word or Excel file looks far more like a saved copy of the
+  // work than the backup does - it is prominent, it is the payoff, and it
+  // is a format people have used all their working lives. So someone can
+  // download one and reasonably conclude they are safe. They are not:
+  // importData reads the JSON backup only, and nothing can rebuild the
+  // inputs from a finished document.
+  function NotABackupNote(){
+    var lnk={fontFamily:"inherit",fontSize:12.5,color:"#1B4FA8",background:"none",border:"none",padding:0,cursor:"pointer",textDecoration:"underline"};
+    return (
+      <div style={{fontSize:12.5,color:"#5A6C7E",lineHeight:1.6,margin:"0 0 14px"}}>
+        These are finished documents &mdash; they cannot be loaded back into the app.{" "}
+        <button style={lnk} onClick={exportData}>Download a backup</button>{" "}
+        if you want to carry on working on this later.
+      </div>
+    );
+  }
+
+  // No hooks in here: it is called as a function from BackupButtons, which
+  // itself renders at three different sites, so a hook would change order.
+  function SavedNote(){
+    var box={fontSize:12.5,whiteSpace:"nowrap",display:"inline-flex",flexDirection:"column",justifyContent:"center",alignSelf:"center",lineHeight:1.45};
+    if(saveBroke)return (<span style={Object.assign({},box,{fontWeight:700,color:"#B14A38"})}>Not saved</span>);
+    if(!savedAt)return null;
+    var t=savedAt.trim();
+    var stale=!lastBackup||(Date.now()-lastBackup)>7*86400000;
+    return (
+      <span style={box}>
+        <span style={{color:"#5A6C7E"}}>{"Saved on this device"+(t?" \u00b7 "+t:"")}</span>
+        <span style={{color:stale?"#8C6B1F":"#5A6C7E",fontWeight:stale?700:400}}>{"Last backup: "+backupAge(lastBackup)}</span>
+      </span>
+    );
+  }
+
   function BackupButtons(){
     var wrap={position:"relative",display:"inline-flex"};
     // Deliberately not shaped like the navy navigation buttons: pill rather than
@@ -7445,31 +7586,67 @@ export default function App(){
     var btn={fontFamily:"inherit",fontSize:13,fontWeight:700,padding:"9px 15px",borderRadius:999,
       cursor:"pointer",whiteSpace:"nowrap",display:"inline-flex",alignItems:"center",gap:7};
     var save=Object.assign({},btn,{background:"#EAF0F9",border:"1px solid #CFE0F2",color:"#01236D"});
-    var wipe=Object.assign({},btn,{background:"#FDEEEB",border:"1px solid #F2CFC7",color:"#B14A38"});
     var ic={flexShrink:0};
     return (<>
       <span className="bpd-tip" style={wrap}>
-        <button style={save} onClick={exportData} aria-describedby="bpd-tip-backup"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Save a backup</button>
-        <span className="bpd-tip-msg" role="tooltip" id="bpd-tip-backup">Your plan is saved in this browser only, and will be lost if you or your settings clear your browsing data. This saves a restore file to your Downloads.</span>
+        <button style={save} onClick={exportData} aria-describedby="bpd-tip-backup"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download a backup</button>
+        <span className="bpd-tip-msg" role="tooltip" id="bpd-tip-backup">Your plan is saved in this browser only, and will be lost if you or your settings clear your browsing data. This downloads a restore file you keep yourself.</span>
       </span>
-      <span className="bpd-tip" style={wrap}>
-        <button style={wipe} onClick={clearDevice} aria-describedby="bpd-tip-clear"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>Clear plan</button>
-        <span className="bpd-tip-msg" role="tooltip" id="bpd-tip-clear">Removes your plan from this computer &mdash; for when you have finished on a shared or public machine, so nobody else can open it. Save a backup first if you want to keep your work.</span>
-      </span>
+      {SavedNote()}
     </>);
   }
 
 
 
-  function AppFooter(){
+  // One footer button, two outcomes. They were previously two buttons with
+  // near-identical names - "Start a new plan" kept the AI access and "Finish
+  // and clear this device" did not - which is a difference nobody could read
+  // off a label. Asking here lets each option carry its own consequence.
+  function ClearChoice(){
+    var dlgRef=useDialog(showClear,function(){setShowClear(false);});
+    if(!showClear)return null;
+    var opt={fontFamily:"inherit",fontSize:14.5,fontWeight:700,padding:"13px 16px",borderRadius:8,
+      cursor:"pointer",textAlign:"left",width:"100%",marginBottom:10,display:"block"};
     return (
-      <div style={{fontSize:13,color:"#5A6C7E",padding:"8px 0",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}>
-        <button style={{fontFamily:"inherit",fontSize:13,color:"#5A6C7E",background:"none",border:"none",cursor:"pointer",textDecoration:"underline"}} onClick={startOver}>Start a new plan</button>
-        <button style={{fontFamily:"inherit",fontSize:13,color:"#5A6C7E",background:"none",border:"none",cursor:"pointer",textDecoration:"underline"}} onClick={clearDevice} title="Removes your plan and signs you out - for shared computers">Finish and clear this device</button>
-        <button style={{fontFamily:"inherit",fontSize:13,color:"#5A6C7E",background:"none",border:"none",cursor:"pointer",textDecoration:"underline"}} onClick={exportData}>Export data</button>
-        <button style={{fontFamily:"inherit",fontSize:13,color:"#5A6C7E",background:"none",border:"none",cursor:"pointer",textDecoration:"underline"}} onClick={importData}>Import data</button>
-        <button style={{fontFamily:"inherit",fontSize:13,color:"#1B4FA8",background:"none",border:"none",cursor:"pointer",textDecoration:"underline"}} onClick={function(){setShowFeedback(true);}}>Give feedback</button>
-        
+      <div className="bpd-overlay" role="dialog" aria-modal="true" aria-label="Clear this plan" style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"rgba(1,35,109,0.45)",display:"flex",alignItems:"center",justifyContent:"center",padding:16,zIndex:9999}} onClick={function(){setShowClear(false);}}>
+        <div ref={dlgRef} style={{background:"#fff",borderRadius:12,maxWidth:520,width:"100%",padding:"24px 26px",boxShadow:"0 10px 40px rgba(0,0,0,0.25)"}} onClick={function(e){e.stopPropagation();}}>
+          <div style={{fontSize:18,fontWeight:700,color:"#01236D",marginBottom:8}}>Clear this plan</div>
+          <div style={{fontSize:14.5,color:"#29384A",lineHeight:1.6,marginBottom:16}}>Download a backup first if you want to keep this work &mdash; once it is cleared there is no way to get it back.</div>
+          <button style={Object.assign({},opt,{background:"#EAF0F9",border:"1px solid #CFE0F2",color:"#01236D"})} onClick={function(){setShowClear(false);startOver(true);}}>
+            Clear the plan, keep my AI access
+            <div style={{fontSize:13,fontWeight:400,color:"#5A6C7E",marginTop:4,lineHeight:1.5}}>For starting another plan on your own computer. Your AI stays switched on.</div>
+          </button>
+          <button style={Object.assign({},opt,{background:"#FDEEEB",border:"1px solid #F2CFC7",color:"#B14A38"})} onClick={function(){setShowClear(false);clearDevice(true);}}>
+            Clear everything on this computer
+            <div style={{fontSize:13,fontWeight:400,color:"#8C3A2B",marginTop:4,lineHeight:1.5}}>For a shared or public machine. Also signs you out of the AI, so you would enter your email at b-plandiy.com/verify to switch it back on.</div>
+          </button>
+          <div style={{borderTop:"1px solid #E3E8F0",marginTop:14,paddingTop:12,textAlign:"right"}}>
+            <button style={{fontFamily:"inherit",fontSize:14,color:"#5A6C7E",background:"none",border:"none",cursor:"pointer",textDecoration:"underline"}} onClick={function(){setShowClear(false);}}>Cancel</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function AppFooter(){
+    // Same pill language as the header buttons, for the same reason: these act
+    // on the customer's data rather than moving them around the app. Clear plan
+    // sits apart from the other two and keeps the red tint, so the destructive
+    // one never reads as a sibling of the two that are safe to press.
+    var pill={fontFamily:"inherit",fontSize:13,fontWeight:700,padding:"9px 15px",borderRadius:999,
+      cursor:"pointer",whiteSpace:"nowrap",display:"inline-flex",alignItems:"center",gap:7};
+    var quiet=Object.assign({},pill,{background:"#fff",border:"1px solid #E3E8F0",color:"#5A6C7E"});
+    var blue=Object.assign({},pill,{background:"#fff",border:"1px solid #CFE0F2",color:"#01236D"});
+    var red=Object.assign({},pill,{background:"#FDEEEB",border:"1px solid #F2CFC7",color:"#B14A38"});
+    var ic={flexShrink:0};
+    return (
+      <div style={{padding:"14px 0 4px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+        <span style={{display:"inline-flex",gap:10,flexWrap:"wrap"}}>
+          <button style={blue} onClick={importData}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Import a backup</button>
+          <button style={quiet} onClick={function(){setShowFeedback(true);}}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Give feedback</button>
+        </span>
+        <button style={red} onClick={function(){setShowClear(true);}}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>Clear plan</button>
+        <ClearChoice/>
       </div>
     );
   }
@@ -8119,6 +8296,7 @@ export default function App(){
               onClick={function(){downloadCashflowExcel();}}>Download Excel (.xlsx)</button>
           )}
           </div>
+          {s5key==="cashflow"&&NotABackupNote()}
           {s5key==="inputs"&&(<>
             {/* Guided mode: where you are, what is left, and how to get out of it. */}
           {finMode==="guided"&&(
@@ -9419,6 +9597,7 @@ export default function App(){
           <span style={{marginLeft:"auto"}}/>{AiAccessPill()}{BackupButtons()}
         </div>
         <BackupHelp/>{StorageWarnings()}
+        {NotABackupNote()}
         {!loading&&!!planHtml&&BrandingPanel()}
         <div style={cardStyle}>
           {tab==="plan"&&(

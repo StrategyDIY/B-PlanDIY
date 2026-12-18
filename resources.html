@@ -311,6 +311,12 @@ footer a{color:var(--navy);text-decoration:underline;}
   .nav-menu>summary{padding:10px 0;}
   .nav-cta{padding:9px 15px;font-size:13.5px;white-space:nowrap;}
 }
+/* The storage note's per-browser steps, same treatment as the thank-you page. */
+.notice-details{border-top:1px solid var(--line);padding:11px 0 5px;}
+.notice-details summary{font-size:14px;font-weight:700;color:var(--navy);cursor:pointer;padding:3px 0;}
+.notice-details summary:hover{text-decoration:underline;}
+.notice-details ol{margin:10px 0 8px 20px;padding:0;}
+.notice-details li{font-size:14px;color:#29384A;line-height:1.75;margin-bottom:6px;}
 </style>
 
 <style>
@@ -653,6 +659,73 @@ footer a{color:var(--navy);text-decoration:underline;}
       <dd><details><summary>What an asset is worth in your books once the depreciation to date has been taken off.</summary><span class="g-rest">It starts at what you paid and falls each year. You will see it in the position rows at the end of your forecast, as "Equipment and vehicles, written down value".</span></details></dd>
     </dl>
     </div>
+  </div>
+</section>
+
+<!-- Kept here as well as on the thank-you page. The thank-you page is
+     post-payment and tied to a Stripe session, so nobody can navigate back to
+     it - and the person who most needs this is the one who has already lost a
+     plan. This copy is reachable from anywhere, any time. -->
+<section id="storage" style="background:var(--ice);padding:52px 0 60px;">
+  <div style="max-width:820px;margin:0 auto;padding:0 24px;">
+    <div class="section-header" style="text-align:center;margin-bottom:30px;">
+      <div class="eyebrow eyebrow-lg">Keeping Your Work</div>
+      <h2 class="section-title">Where your plan is stored</h2>
+    </div>
+
+    <p style="font-size:16px;line-height:1.8;color:var(--grey);margin:0 0 18px;">
+      Your business plan is saved <strong>in your own browser, on the device you are using</strong> &mdash;
+      not on our servers. We never see it, we keep no copy of it, and we cannot retrieve it for you.
+      That is what keeps it private, and it is deliberate.
+    </p>
+    <p style="font-size:16px;line-height:1.8;color:var(--grey);margin:0 0 18px;">
+      It also means your work can be <strong>permanently lost</strong> if your browser clears its site
+      data &mdash; which some browsers do automatically. The <strong>Download a backup</strong> button
+      at the top of the app saves a file you keep yourself, and <strong>Import a backup</strong> puts it
+      back. That file is the only copy that survives a cleared browser, so take one whenever you finish
+      a session.
+    </p>
+    <p style="font-size:16px;line-height:1.8;color:var(--grey);margin:0 0 22px;">
+      The Word and Excel downloads are <em>not</em> backups. They are finished documents and cannot be
+      loaded back into the app &mdash; only the backup file can.
+    </p>
+
+    <h3 style="font-size:18px;font-weight:700;color:var(--navy);margin:0 0 14px;">Stopping your browser clearing it</h3>
+
+    <details class="notice-details">
+      <summary>Microsoft Edge</summary>
+      <ol>
+        <li>Click the <strong>&#8943;</strong> menu (top right) &rarr; <strong>Settings</strong></li>
+        <li>Choose <strong>Privacy, search, and services</strong></li>
+        <li>Scroll to <strong>Clear browsing data</strong></li>
+        <li>Click <strong>Choose what to clear every time you close the browser</strong></li>
+        <li>If <strong>Cookies and other site data</strong> is turned on, either switch it off, or click <strong>Add</strong> next to &ldquo;Do not clear&rdquo; and enter <strong>b-plandiy.com</strong></li>
+      </ol>
+    </details>
+
+    <details class="notice-details">
+      <summary>Google Chrome</summary>
+      <ol>
+        <li>Click the <strong>&#8942;</strong> menu (top right) &rarr; <strong>Settings</strong></li>
+        <li>Choose <strong>Privacy and security</strong> &rarr; <strong>Third-party cookies</strong></li>
+        <li>Under <strong>Sites allowed to use cookies</strong>, click <strong>Add</strong> and enter <strong>b-plandiy.com</strong></li>
+        <li>Also check <strong>Privacy and security</strong> &rarr; <strong>Delete browsing data</strong> &rarr; <strong>On exit</strong> settings if you have them enabled</li>
+      </ol>
+    </details>
+
+    <details class="notice-details">
+      <summary>Safari</summary>
+      <ol>
+        <li>Safari clears data from sites you have not visited in 7 days when <strong>Prevent cross-site tracking</strong> is on</li>
+        <li>Open the app at least once a week, or use <strong>Download a backup</strong> to keep a file of your own</li>
+        <li>Avoid <strong>Private Browsing</strong> windows &mdash; nothing is saved in those</li>
+      </ol>
+    </details>
+
+    <p style="font-size:16px;line-height:1.8;color:var(--grey);margin:20px 0 0;">
+      Whichever browser you use, avoid private and incognito windows, and keep a backup file somewhere
+      of your own &mdash; a documents folder, a cloud drive, or emailed to yourself.
+    </p>
   </div>
 </section>
 
