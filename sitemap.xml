@@ -26,9 +26,19 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://b-plandiy.com/seminars.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://b-plandiy.com/blog/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://b-plandiy.com/blog/how-to-forecast-sales-with-no-history.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.6</priority>
   </url>
   <url>
     <loc>https://b-plandiy.com/blog/how-to-do-a-cashflow-forecast.html</loc>

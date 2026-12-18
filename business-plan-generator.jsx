@@ -2400,11 +2400,11 @@ export default function App(){
       aiNotify(null,"Your access has run out, so the full AI is switched off. "+
         "You can still build and read your forecast on screen, and the three free suggestions keep working. Everything you have entered is safe on this device. "+
         "<a href=\"/verify.html\" style=\"color:#01236D;font-weight:700;\">Enter your email</a> to switch it back on, "+
-        "or renew for $29.");
+        "or renew from $29.");
     }else{
       aiNotify(null,"This one is part of the full AI. "+
-        "Building your 12-month forecast on screen and three AI suggestions are free and stay free - the downloads, the other suggestions and Generate Plan are what the $29 buys. "+
-        "<a href=\"https://buy.stripe.com/7sY5kE6Jo1vP0s9cxcabK00\" style=\"color:#01236D;font-weight:700;\">Unlock the full AI for $29</a>, "+
+        "Building your 12-month forecast on screen and three AI suggestions are free and stay free - the downloads, the other suggestions and Generate Plan are what unlocking buys. "+
+        "<a href=\"https://b-plandiy.com/#pricing\" style=\"color:#01236D;font-weight:700;\">Unlock the full AI from $29</a>, "+
         "or <a href=\"/verify.html\" style=\"color:#01236D;font-weight:700;\">enter your email</a> if you have already paid.");
     }
   }
@@ -2460,7 +2460,7 @@ export default function App(){
   // Every AI request goes through here, so every failure has an explanation.
   // Two Suggest buttons in step 2 are free to everyone, as a taster: the target
   // customer and the market opportunity. They are the two questions people
-  // stall on first, and answering them is what shows the AI is worth $29.
+  // stall on first, and answering them is what shows the AI is worth paying for.
   //
   // The server has to agree - it is the actual gate - so a free call carries a
   // free_mode name that netlify/functions/anthropic.js allows without a token,
@@ -3502,7 +3502,7 @@ export default function App(){
 
   function downloadCashflowExcel(){
     // The forecast stays on screen for everyone; taking it away as a file is
-    // part of what the $29 buys, alongside the written plan and the Word
+    // part of what unlocking buys, alongside the written plan and the Word
     // document. Checked before anything is built, so a locked user gets the
     // message rather than a download that silently does nothing.
     if(!hasAi()){
@@ -4698,7 +4698,7 @@ export default function App(){
             // JSON, so it fell through to a branch that showed the customer
             // the raw response object instead.
             if(!res.ok){
-              if(res.status===402)throw new Error("your access has expired. Verify your email at b-plandiy.com/verify.html to restore it, or renew for $29 - everything you have entered is safe on this device.");
+              if(res.status===402)throw new Error("your access has expired. Verify your email at b-plandiy.com/verify.html to restore it, or renew from $29 - everything you have entered is safe on this device.");
               if(res.status===429)throw new Error("the service is busy just now. Wait a few seconds and try again.");
               if(res.status===413)throw new Error("there is too much text in the plan for one request. Shorten the longest sections a little and try again.");
               if(res.status===504||/timeout/i.test(rawText))throw new Error("the request timed out. Please try again.");
@@ -7228,12 +7228,12 @@ export default function App(){
     return (
       <span style={{display:"inline-flex",alignItems:"center",gap:9}}>
       <span className="bpd-tip" style={{position:"relative",display:"inline-flex"}}>
-        <a href="https://buy.stripe.com/7sY5kE6Jo1vP0s9cxcabK00" style={pill} aria-describedby="bpd-tip-ai">
+        <a href="https://b-plandiy.com/#pricing" style={pill} aria-describedby="bpd-tip-ai">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{flexShrink:0}}><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          {state==="expired"?"Renew the full AI":"Unlock full AI – $29"}
+          {state==="expired"?"Renew the full AI":"Unlock full AI – from $29"}
         </a>
         <span className="bpd-tip-msg" role="tooltip" id="bpd-tip-ai">
-          The plan, the 12-month forecast and three AI suggestions are free. Every other Suggest, and Generate Plan, are the full AI &mdash; $29 for three months.
+          The plan, the 12-month forecast and three AI suggestions are free. Every other Suggest, and Generate Plan, are the full AI &mdash; $29 for one month, $79 for three.
           {state==="expired"?" Yours has run out; enter your email at b-plandiy.com/verify.html to switch it back on after renewing.":""}
         </span>
       </span>

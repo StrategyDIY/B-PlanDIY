@@ -36,17 +36,17 @@
 <meta property="og:locale" content="en_NZ"/>
 <meta property="og:url" content="https://b-plandiy.com/"/>
 <meta property="og:title" content="B-PlanDIY — Business Plan and Cashflow Generator"/>
-<meta property="og:description" content="Free business plan and cashflow forecast builder. Build your full 12-month forecast free - pay $29 only if you want the AI to write the plan."/>
+<meta property="og:description" content="Free business plan and cashflow forecast builder. Build your full 12-month forecast free - pay from $29 only if you want the AI to write the plan."/>
 <meta property="og:image" content="https://b-plandiy.com/og-image.png"/>
 <meta property="og:image:width" content="1200"/>
 <meta property="og:image:height" content="630"/>
 <meta property="og:image:alt" content="B-PlanDIY - business plan and cashflow forecast in under an hour"/>
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="twitter:title" content="B-PlanDIY — Business Plan and Cashflow Generator"/>
-<meta name="twitter:description" content="Free business plan and cashflow forecast builder. Build your full 12-month forecast free - pay $29 only if you want the AI to write the plan."/>
+<meta name="twitter:description" content="Free business plan and cashflow forecast builder. Build your full 12-month forecast free - pay from $29 only if you want the AI to write the plan."/>
 <meta name="twitter:image" content="https://b-plandiy.com/og-image.png"/>
 
-<meta name="description" content="Build an integrated business plan and 12-month cashflow forecast in under an hour. AI will help you write it - $29, one payment, no subscription."/>
+<meta name="description" content="Build an integrated business plan and 12-month cashflow forecast in under an hour. AI will help you write it - from $29, one payment, no subscription."/>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 html{scroll-behavior:smooth;}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto;}}
@@ -134,7 +134,6 @@ a.nav-logo:hover span{color:var(--azure);}
 .walkthrough{padding:80px 24px;background:var(--white);}
 .section-header{text-align:center;margin-bottom:56px;}
 .eyebrow-lg{font-size:clamp(15px,1.8vw,19px);font-weight:700;letter-spacing:0.12em;margin-bottom:12px;color:var(--navy);opacity:0.55;}
-.community .eyebrow-lg{color:rgba(255,255,255,0.62);opacity:1;}
 .eyebrow{font-size:12px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--grey);margin-bottom:10px;}
 .section-title-sm{font-size:clamp(21px,3.2vw,34px);}
 .section-title{font-size:clamp(28px,4vw,42px);font-weight:800;color:var(--navy);letter-spacing:-0.02em;line-height:1.2;}
@@ -142,9 +141,11 @@ a.nav-logo:hover span{color:var(--azure);}
 
 /* PLAN SAMPLE */
 /* --- About ---------------------------------------------------------------
-   Sits between the price and the community section: what it costs, who is
-   behind it, what you join. A face before the purchase does more for an
-   unknown $29 product than another feature list. --------------------------- */
+   Sits directly under the three pricing tiers: what it costs, then who is
+   behind it. A face straight after the price does more for an unknown
+   product than another feature list. The community section that used to come
+   between them was removed on 17 Dec 2026 with the WhatsApp group and the
+   free seminars, which are no longer part of what a paid tier buys. ------- */
 .about{padding:76px 24px;background:var(--ice);border-top:1px solid var(--line);}
 .about-wrap{max-width:940px;margin:0 auto;display:grid;grid-template-columns:300px 1fr;
   gap:44px;align-items:stretch;}
@@ -163,16 +164,6 @@ a.nav-logo:hover span{color:var(--azure);}
   .about-photo{max-width:260px;height:auto;min-height:0;}
   .about-sign{text-align:left;}
 }
-.community{padding:76px 24px 72px;background:linear-gradient(135deg,#01236d 0%,#02306F 100%);color:white;text-align:center;}
-.community .section-title{color:white;font-size:clamp(22px,3vw,32px);margin-bottom:10px;}
-.community .section-sub{color:rgba(255,255,255,0.7);max-width:600px;margin:0 auto 40px;}
-.community-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px;max-width:820px;margin:0 auto;}
-.community-card{background:#fff;border:1px solid rgba(255,255,255,0.5);border-radius:16px;padding:30px 26px 26px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,0.18);transition:transform 0.2s,box-shadow 0.2s;}
-.community-card:hover{transform:translateY(-3px);box-shadow:0 10px 30px rgba(0,0,0,0.24);}
-.community-icon{width:54px;height:54px;background:var(--ice);border:1px solid #E3E8F0;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;}
-.community-title{font-size:17px;font-weight:700;color:var(--navy);margin-bottom:9px;}
-.community-desc{font-size:14px;color:var(--grey);line-height:1.65;max-width:330px;margin:0 auto;}
-.community-badge{display:inline-block;background:var(--gold);color:#01236D;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;padding:5px 14px;border-radius:20px;margin-top:16px;}
 .user-count{display:none;margin-bottom:10px;font-size:15px;color:var(--navy);font-weight:600;}
 .user-count strong{font-size:19px;font-weight:800;color:var(--navy);}
 .plan-showcase{max-width:1000px;margin:0 auto;display:grid;grid-template-columns:320px 1fr;
@@ -317,6 +308,41 @@ a.nav-logo:hover span{color:var(--azure);}
 }
 
 .p-note{text-align:center;font-size:12.5px;color:rgba(255,255,255,0.78);margin-top:14px;}
+/* --- Three tiers -----------------------------------------------------------
+   The single wide card became three on 17 Dec 2026, when the one-off $29
+   unlock was replaced by $29 for a month, $79 for three and $199 with guided
+   support. The free offering moved out of the card body into its own band
+   above the three, because it belongs to all of them and repeating it three
+   times would have made the page twice as long. The old .pricing-card rules
+   are kept above: nothing uses them now, but the sample-plan page and the
+   blog template share this stylesheet's shape and may yet. ---------------- */
+.free-band{max-width:1100px;margin:0 auto 26px;background:var(--pure-white);
+  border:1px solid var(--line);border-radius:16px;padding:26px 30px 28px;}
+.free-band .p-list{grid-template-columns:repeat(auto-fit,minmax(250px,1fr));}
+.tier-grid{max-width:1100px;margin:0 auto;display:grid;
+  grid-template-columns:repeat(3,1fr);gap:22px;align-items:start;}
+.tier{background:var(--ice);border-radius:18px;overflow:hidden;display:flex;
+  flex-direction:column;box-shadow:0 8px 40px rgba(1,35,109,0.12);}
+.tier-featured{box-shadow:0 14px 50px rgba(1,35,109,0.22);
+  outline:3px solid var(--gold);}
+.tier-flag{background:var(--gold);color:var(--navy);font-size:11px;font-weight:800;
+  letter-spacing:0.08em;text-transform:uppercase;text-align:center;padding:7px 10px;}
+.tier .p-header{padding:30px 22px 26px;}
+/* The Most popular ribbon is 32px tall and only the middle card has one,
+   which pushed its badge and price 32px below the other two. The same 32px
+   goes back on top of the other two headers so all three line up. */
+.tier:not(.tier-featured) .p-header{padding-top:62px;}
+.tier .p-price{font-size:46px;}
+.tier .p-badge{margin-bottom:14px;}
+.tier .p-cta{margin-top:20px;font-size:15px;padding:14px 10px;}
+.tier .p-body{padding:24px 24px 28px;flex:1;background:var(--ice);}
+.tier .p-list{grid-template-columns:1fr;}
+.tier .p-list li{font-size:14px;padding:8px 0;}
+@media(max-width:980px){
+  .tier-grid{grid-template-columns:1fr;max-width:520px;}
+  .free-band{max-width:520px;padding:24px 24px 26px;}
+  .free-band .p-list{grid-template-columns:1fr;}
+}
 /* FINAL CTA */
 .final{background:var(--ice);padding:72px 24px;text-align:center;color:var(--navy);}
 .final h2{font-size:clamp(24px,4vw,36px);font-weight:800;margin-bottom:12px;letter-spacing:-0.02em;}
@@ -380,6 +406,7 @@ footer a{color:var(--navy);text-decoration:underline;}
     <a href="/#steps">How it works</a>
     <a href="/#pricing">Pricing</a>
     <a href="/sample-plan">Sample output</a>
+    <a href="/seminars">Seminars</a>
     <a href="/partners">Partners</a>
     <a href="/resources">Resources</a>
     <a href="/blog/">Blog &amp; Stories</a>
@@ -390,6 +417,7 @@ footer a{color:var(--navy);text-decoration:underline;}
     <a href="/#steps">How it works</a>
     <a href="/#pricing">Pricing</a>
     <a href="/sample-plan">Sample output</a>
+    <a href="/seminars">Seminars</a>
     <a href="/partners">Partners</a>
     <a href="/resources">Resources</a>
     <a href="/blog/">Blog &amp; Stories</a>
@@ -420,7 +448,7 @@ footer a{color:var(--navy);text-decoration:underline;}
         <div class="hero-fact"><span class="hero-fact-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#1B4FA8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 15l2 2 4-4"/></svg></span><span>Simple process<br/>no complex templates</span></div>
       </div>
       <div class="hero-note">
-        <span><svg width="15" height="15" viewBox="0 0 24 24" fill="#1B4FA8"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 14.5-4-4L8.4 11 11 13.6 15.6 9 17 10.4z"/></svg>Full AI writing - $29, no subscription</span>
+        <span><svg width="15" height="15" viewBox="0 0 24 24" fill="#1B4FA8"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 14.5-4-4L8.4 11 11 13.6 15.6 9 17 10.4z"/></svg>Full AI writing from $29, no subscription</span>
         <span><svg width="15" height="15" viewBox="0 0 24 24" fill="#1B4FA8"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 14.5-4-4L8.4 11 11 13.6 15.6 9 17 10.4z"/></svg>Build your forecast free</span>
         <span><svg width="15" height="15" viewBox="0 0 24 24" fill="#1B4FA8"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 14.5-4-4L8.4 11 11 13.6 15.6 9 17 10.4z"/></svg>Saves on your device</span>
       </div>
@@ -528,7 +556,7 @@ footer a{color:var(--navy);text-decoration:underline;}
     <div class="feature-card"><div class="feature-icon">✦</div><div class="feature-title">AI Suggestions</div><div class="feature-desc">AI generated suggestions from your business context for SWOT analysis, goals, market size, competitors.</div></div>
     <div class="feature-card"><div class="feature-icon">📈</div><div class="feature-title">Graphs</div><div class="feature-desc">Visual graphs for units sold, net profit and bank balance — included in your downloadable plan.</div></div>
     <div class="feature-card"><div class="feature-icon">🎯</div><div class="feature-title">What If Scenarios</div><div class="feature-desc">Slide revenue, costs or expenses up or down and see the instant impact on your bottom line.</div></div>
-    <div class="feature-card"><div class="feature-icon">📄</div><div class="feature-title">Download your plan</div><div class="feature-desc">Your complete plan and forecast as a formatted Word document, and the forecast as an Excel workbook. Part of the $29.</div></div>
+    <div class="feature-card"><div class="feature-icon">📄</div><div class="feature-title">Download your plan</div><div class="feature-desc">Your complete plan and forecast as a formatted Word document, and the forecast as an Excel workbook. Included once you unlock the AI.</div></div>
   </div>
 </section>
 
@@ -549,72 +577,95 @@ footer a{color:var(--navy);text-decoration:underline;}
 <section class="pricing" id="pricing">
   <div class="section-header">
     <div class="eyebrow eyebrow-lg">Simple Pricing</div>
-    <h2 class="section-title section-title-sm">$29 &mdash; the full AI, from the first question to the finished plan</h2>
-    <p class="section-sub">The $29 unlocks the full AI for three months: help on every question as you work, and Generate Plan to pull the whole thing together at the end. Build the plan and the 12-month forecast first and decide after &mdash; three AI suggestions are included to try.</p>
+    <h2 class="section-title section-title-sm">$79 &mdash; the full AI for three months, from the first question to the finished plan</h2>
+    <p class="section-sub">The full AI means help on every question as you work and Generate Plan to pull the whole thing together at the end. Three months is the one most people take, because a plan usually changes once someone else has read it. Build the plan and the 12-month forecast first and decide after &mdash; three AI suggestions are included to try.</p>
   </div>
-  <div class="pricing-card">
-    <div class="p-header">
-      <div class="p-badge">AI Writing &mdash; 3 Months</div>
-      <div class="p-price"><sup>$</sup>29</div>
-      <div class="p-period">One-time payment &bull; NZD &bull; no subscription</div>
-      <a href="https://buy.stripe.com/7sY5kE6Jo1vP0s9cxcabK00" class="p-cta">Unlock the full AI</a>
-      <p class="p-note">Secure payment &bull; Instant access<br/>
-        <a href="/app" style="color:#fff;font-weight:700;">Or start free &rarr;</a> no card needed</p>
+
+  <div class="free-band">
+    <div class="p-body-title">Free &mdash; no payment, no sign-up</div>
+    <ul class="p-list">
+      <li><span class="p-check">&#10003;</span> Simple 5-step business plan wizard</li>
+      <li><span class="p-check">&#10003;</span> 12-month profit statement and cashflow forecast on screen, with graphs and What If analysis</li>
+      <li><span class="p-check">&#10003;</span> Save, return, and back up or restore your data</li>
+      <li><span class="p-check">&#10003;</span> Your information saves on your own device, not our servers</li>
+      <li><span class="p-check">&#10003;</span> Three AI suggestions free to try &mdash; your target customer, the size of your market, and a starting set of figures for the forecast</li>
+    </ul>
+  </div>
+
+  <div class="tier-grid">
+
+    <div class="tier">
+      <div class="p-header">
+        <div class="p-badge">AI Writing &mdash; 1 Month</div>
+        <div class="p-price"><sup>$</sup>29</div>
+        <div class="p-period">One-off payment &bull; NZD &bull; no subscription</div>
+        <a href="https://buy.stripe.com/7sY5kE6Jo1vP0s9cxcabK00" class="p-cta" data-tier="starter">Unlock for one month</a>
+        <p class="p-note">Secure payment &bull; Instant access</p>
+      </div>
+      <div class="p-body">
+        <div class="p-body-title">What you get</div>
+        <ul class="p-list">
+          <li><span class="p-check">&#10003;</span> Generate Plan &mdash; your full plan, written for you</li>
+          <li><span class="p-check">&#10003;</span> Download as Word (.docx) and Excel (.xlsx)</li>
+          <li><span class="p-check">&#10003;</span> Suggest with AI on every other question in the plan</li>
+          <li><span class="p-check">&#10003;</span> One month of unlimited use &mdash; rewrite as many times as you like</li>
+        </ul>
+      </div>
     </div>
-    <div class="p-body">
-      <div class="p-body-title">Free &mdash; no payment, no sign-up</div>
-      <ul class="p-list">
-        <li><span class="p-check">&#10003;</span> Simple 5-step business plan wizard</li>
-        <li><span class="p-check">&#10003;</span> 12-month profit statement and cashflow forecast on screen, with graphs and What If analysis</li>
-        <li><span class="p-check">&#10003;</span> Save, return, and back up or restore your data</li>
-        <li><span class="p-check">&#10003;</span> Your information saves on your own device, not our servers</li>
-        <li><span class="p-check">&#10003;</span> Three AI suggestions free to try &mdash; your target customer, the size of your market, and a starting set of figures for the forecast</li>
-      </ul>
-      <div class="p-body-title" style="margin-top:26px;">What you get for $29</div>
-      <ul class="p-list">
-        <li><span class="p-check">&#10003;</span> Generate Plan &mdash; your full plan, written for you</li>
-        <li><span class="p-check">&#10003;</span> Download as Word (.docx) and Excel (.xlsx)</li>
-        <li><span class="p-check">&#10003;</span> Suggest with AI on every other question in the plan</li>
-        <li><span class="p-check">&#10003;</span> Three months of unlimited use &mdash; rewrite as many times as you like</li>
-        <li><span class="p-check">&#10003;</span> Private WhatsApp community group</li>
-        <li><span class="p-check">&#10003;</span> Free business planning seminars</li>
-      </ul>
+
+    <div class="tier tier-featured">
+      <div class="tier-flag">Most popular</div>
+      <div class="p-header">
+        <div class="p-badge">AI Writing &mdash; 3 Months</div>
+        <div class="p-price"><sup>$</sup>79</div>
+        <div class="p-period">One-off payment &bull; NZD &bull; no subscription</div>
+        <a href="https://buy.stripe.com/28E7sM7NsgqJ6Qx54KabK02" class="p-cta" data-tier="standard">Unlock the full AI</a>
+        <p class="p-note">Secure payment &bull; Instant access<br/>
+          <a href="/app" style="color:#fff;font-weight:700;">Or start free &rarr;</a> no card needed</p>
+      </div>
+      <div class="p-body">
+        <div class="p-body-title">What you get</div>
+        <ul class="p-list">
+          <li><span class="p-check">&#10003;</span> Generate Plan &mdash; your full plan, written for you</li>
+          <li><span class="p-check">&#10003;</span> Download as Word (.docx) and Excel (.xlsx)</li>
+          <li><span class="p-check">&#10003;</span> Suggest with AI on every other question in the plan</li>
+          <li><span class="p-check">&#10003;</span> Three months of unlimited use &mdash; rewrite as many times as you like</li>
+        </ul>
+      </div>
     </div>
+
+    <div class="tier">
+      <div class="p-header">
+        <div class="p-badge">AI Writing + Support &mdash; 3 Months</div>
+        <div class="p-price"><sup>$</sup>199</div>
+        <div class="p-period">One-off payment &bull; NZD &bull; includes two sessions and WhatsApp support</div>
+        <a href="https://buy.stripe.com/14AeVe0l0b6pgr7ap4abK01" class="p-cta" data-tier="guided">Build it with me</a>
+        <p class="p-note">I help you build your own plan. I do not review it, sign it off, or put my name to it &mdash; it stays yours.</p>
+      </div>
+      <div class="p-body">
+        <div class="p-body-title">Everything in 3 Months, plus</div>
+        <ul class="p-list">
+          <li><span class="p-check">&#10003;</span> A 30-minute start call before you open the app &mdash; what your plan is for, who will read it, and which numbers to go and find</li>
+          <li><span class="p-check">&#10003;</span> A 30-minute working session once you have a draft &mdash; you drive, I point at what is missing</li>
+          <li><span class="p-check">&#10003;</span> WhatsApp me directly for three months &mdash; short questions answered within one business day, Monday to Friday</li>
+          <li><span class="p-check">&#10003;</span> Both sessions to be used within your three months</li>
+        </ul>
+      </div>
+    </div>
+
   </div>
 </section>
 
-<!-- COMMUNITY -->
+<!-- ABOUT -->
 <section class="about" id="about">
   <div class="about-wrap">
     <img class="about-photo" src="img/paula.jpg" alt="Paula Savage, founder of B-PlanDIY" width="600" height="800" loading="lazy"/>
     <div class="about-copy">
       <h2>Hi, I&rsquo;m Paula</h2>
       <p>After decades of working with businesses on planning and forecasts, filling out separate templates and complex spreadsheets, I thought there must be an easier way.</p>
-      <p>So I built B-PlanDIY: five simple steps, plain English, and an integrated business plan and cashflow forecast at the end of it &mdash; the whole thing in less than an hour. If you would like the AI to help you write it, that is one payment of $29, no subscription. You can build the plan and the forecast first and decide after.</p>
+      <p>So I built B-PlanDIY: five simple steps, plain English, and an integrated business plan and cashflow forecast at the end of it &mdash; the whole thing in less than an hour. If you would like the AI to help you write it, that is one payment, from $29, no subscription. You can build the plan and the forecast first and decide after. And if you would rather not do it alone, I will sit with you while you build it.</p>
       <p>I hope you enjoy B-PlanDIY and I wish you every success.</p>
       <div class="about-sign"><strong>Paula Savage</strong> CA CMInstD &middot; Founder, B-PlanDIY</div>
-    </div>
-  </div>
-</section>
-
-<section class="community">
-  <div class="section-header">
-    <div class="eyebrow eyebrow-lg">Included When You Unlock The Full AI</div>
-    <h2 class="section-title">You're not on your own</h2>
-    <p class="section-sub">Unlock the full AI and you get more than just software — you join a community of small business owners who are figuring it out together. And you get access to as many free online seminars as you need.</p>
-  </div>
-  <div class="community-grid">
-    <div class="community-card">
-      <div class="community-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1B4FA8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.9 9.9 0 0 1-3.7-.7L3 21l1.8-4.6A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/></svg></div>
-      <div class="community-title">Private WhatsApp Group</div>
-      <div class="community-desc">Get invited to our private WhatsApp community of small business owners where you can ask questions and share experiences. You can also ask B-PlanDIY directly for help and advice.</div>
-      <div class="community-badge">Included free</div>
-    </div>
-    <div class="community-card">
-      <div class="community-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1B4FA8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9 12 4 2 9l10 5 10-5z"/><path d="M6 11.5V17c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6v-5.5"/></svg></div>
-      <div class="community-title">Free Business Planning Seminars</div>
-      <div class="community-desc">Members get access to free online seminars covering business planning, cashflow management, goal setting and growth strategies — run by experienced business advisors.</div>
-      <div class="community-badge">Included free</div>
     </div>
   </div>
 </section>
@@ -622,7 +673,7 @@ footer a{color:var(--navy);text-decoration:underline;}
 <!-- FINAL CTA -->
 <section class="final">
   <h2>Ready to give your business clear direction?</h2>
-  <p>Stop putting it off. Most small business owners finish in under an hour &mdash; open step 1 and build your plan and your forecast together. The full AI &mdash; help on every question, right through to the finished plan &mdash; is $29.</p>
+  <p>Stop putting it off. Most small business owners finish in under an hour &mdash; open step 1 and build your plan and your forecast together. The full AI &mdash; help on every question, right through to the finished plan &mdash; starts at $29.</p>
   <a href="/app" class="btn-primary">Start free</a>
 </section>
 
@@ -713,16 +764,19 @@ footer a{color:var(--navy);text-decoration:underline;}
     });
   });
 
-  /* Which CTA people actually press. The label matters: the hero button and
-     the pricing button attract different levels of intent. */
-  document.querySelectorAll('a[href*="buy.stripe.com"]').forEach(function(a){
+  /* Which CTA people actually press, and which of the three tiers. Selected on
+     data-tier as well as the Stripe host, so a tier whose Payment Link has not
+     been pasted in yet is still counted - otherwise the click data would be
+     silently wrong for exactly as long as a link was missing. */
+  document.querySelectorAll('a[href*="buy.stripe.com"], a[data-tier]').forEach(function(a){
     a.addEventListener('click', function(){
       var where = a.closest('section');
       // Allowed to fire more than once - a second click is a real signal.
       try {
         gtag('event', 'checkout_click', {
           cta_location: a.className || 'link',
-          section: where ? (where.className || 'unknown') : 'nav'
+          section: where ? (where.className || 'unknown') : 'nav',
+          tier: a.getAttribute('data-tier') || 'unknown'
         });
       } catch (e) {}
     });
