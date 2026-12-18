@@ -2014,6 +2014,8 @@ function App(){
   var savedAtState=useState(function(){try{return localStorage.getItem(STORAGE_KEY)?" ":"";}catch(e){return "";}});var savedAt=savedAtState[0];var setSavedAt=savedAtState[1];
   var showClearState=useState(false);var showClear=showClearState[0];var setShowClear=showClearState[1];
   var helpOpenState=useState("");var helpOpen=helpOpenState[0];var setHelpOpen=helpOpenState[1];
+  var showHelpState=useState(false);var showHelp=showHelpState[0];var setShowHelp=showHelpState[1];
+  var helpPickState=useState("");var helpPick=helpPickState[0];var setHelpPick=helpPickState[1];
   // The one-time explanation of where the plan lives. Shown after they have
   // typed something real, never on arrival: before anyone has invested
   // anything there is nothing to protect and no reason to read it. The
@@ -7821,64 +7823,64 @@ function App(){
   }
 
   var ANDI = {
-    targetCustomer:{t:"a target customer",
+    targetCustomer:{t:"a target customer",n:"Target customer",
       p:["Describe the people most likely to buy from you - not everyone who could, the ones who actually will.",
          "Where they are, what they do, and what makes them reach for what you sell. The narrower you are here, the easier every later decision gets."],
       eg:"People who have come out for a couple of hours and want a quality flat white without leaving the market to find a cafe."},
-    marketOpportunity:{t:"a target market opportunity",
+    marketOpportunity:{t:"a target market opportunity",n:"Target market opportunity",
       p:["Roughly how many of those customers there are, and why there is room for you.",
          "How wide you count depends on the business - a market stall might count the people through the gate on a Saturday, a software product might count a whole country. Either way, show that enough of the right customers exist, that you can reach them, and that something is currently missing for them."],
       eg:"The Growers Market draws several hundred people each Saturday and has no decent coffee on site."},
-    problemGap:{t:"the problem or gap",
+    problemGap:{t:"the problem or gap",n:"The problem or gap",
       p:["What is going wrong for your customers today, in their words rather than yours.",
          "A gap is something people already put up with. If nobody is working around anything, there may not be a gap to fill."]},
-    competitors:{t:"a competitor",
+    competitors:{t:"a competitor",n:"Competitors",
       p:["Who your customers would go to if you did not exist. Include the lazy option - staying home, going without, doing it themselves.",
          "Name two or three and be fair about what they do well. A plan that says the competition is useless reads as someone who has not looked."]},
-    competitiveAdvantage:{t:"a competitive advantage",
+    competitiveAdvantage:{t:"a competitive advantage",n:"Competitive advantage",
       p:["The reason someone picks you over the ones you just named - and it has to be something they would actually notice.",
          "Cheaper, closer, faster, better, or simply there when the others are not. If it would take a competitor a year to copy, it is a real advantage."],
       eg:"The cart goes to where the customers already are, so they never have to leave the event."},
-    swot:{t:"a SWOT",
+    swot:{t:"a SWOT",n:"SWOT",
       p:["Strengths and weaknesses sit inside the business and you control them. Opportunities and threats sit outside it and you do not.",
          "The useful half is weaknesses and threats. Anyone reading this already assumes you rate your strengths."]},
-    ip:{t:"intellectual property",
+    ip:{t:"intellectual property",n:"Intellectual property",
       p:["Anything the business owns that a competitor cannot simply copy - a registered name or logo, a recipe, a customer list, software you wrote.",
          "Most small businesses have less than they think, and that is fine. Leave it blank rather than stretching."]},
-    vision:{t:"a vision",
+    vision:{t:"a vision",n:"Vision",
       p:["Where you want the business to be in three to five years, written as if it has already happened.",
          "One or two sentences. It is a direction to steer by, not a promise to anyone."],
       eg:"By 2028, be the most trusted coffee cart for weekend market shoppers across Northland."},
-    positionStatement:{t:"a position statement",
+    positionStatement:{t:"a position statement",n:"Position statement",
       p:["One or two sentences saying who you serve, what you offer them, and why they would pick you over the alternatives.",
          "It is the answer you would give someone at a barbecue who asked what your business does."],
       eg:"For coffee lovers at markets and events who want a barista coffee, Rolling Beans is a mobile espresso cart that brings cafe quality straight to them."},
-    values:{t:"a value",
+    values:{t:"a value",n:"Values",
       p:["The handful of things you will not trade away when it gets hard. Three or four, no more.",
          "Useful values rule something out. If the opposite would be absurd for anyone to claim, it is not telling a reader anything."],
       eg:"Mobility - the cart moves to where the gap is, rather than waiting for people to come to us."},
-    goals:{t:"a goal",
+    goals:{t:"a goal",n:"Goals",
       p:["Three to six things you will actually do in the next year, each with a number and a date on it.",
          "Grow sales is a wish. Secure a regular Saturday site by March is a goal - you will know on the day whether you did it."]},
-    goalExpenses:{t:"the cost of a goal",
+    goalExpenses:{t:"the cost of a goal",n:"The cost of a goal",
       p:["What this goal will cost you that you are not already spending.",
          "Being honest here is what turns a goal into a plan. If it needs $4,000 you do not have, better to find that out now than in June."]},
-    assets:{t:"equipment you own",
+    assets:{t:"equipment you own",n:"Equipment you own",
       p:["Equipment you already own and will keep using - the van, the machine, the laptop.",
          "Enter what it is worth now, not what you paid. If it has been in the business a while, that is its written down value after depreciation."]},
-    depreciation:{t:"depreciation",
+    depreciation:{t:"depreciation",n:"Depreciation",
       p:["How much value has already been written off this asset in earlier years.",
          "Original cost less depreciation to date gives what it is worth in your books today. Your accountant's last set of financials will show it."]},
-    debtors:{t:"money owed to you",
+    debtors:{t:"money owed to you",n:"Money owed to you",
       p:["Money customers already owe you for work you have done but have not been paid for.",
          "It is not in your bank yet, so the forecast treats it as cash arriving later rather than money you have now."]},
-    creditors:{t:"money you owe",
+    creditors:{t:"money you owe",n:"Money you owe",
       p:["Bills you have received but not yet paid - suppliers, contractors, anything on account.",
          "The mirror of the line above. If customers pay you in 60 days and your suppliers want paying in 7, you are funding that gap yourself."]},
-    drawings:{t:"drawings",
+    drawings:{t:"drawings",n:"Drawings",
       p:["What you take out of the business to live on.",
          "If you are a sole trader this is not a wage and not an expense - it comes out of profit. Leaving it out is the most common way a forecast flatters itself."]},
-    expenses:{t:"a monthly expense",
+    expenses:{t:"a monthly expense",n:"Monthly expenses",
       p:["The costs that turn up whether you sell anything or not - rent, insurance, phone, subscriptions, accounting.",
          "Leave out the cost of the thing you sell. That belongs in the cost per sale, because it only happens when a sale does."]}
   };
@@ -7901,16 +7903,109 @@ function App(){
       <path d="M245.0 92.1C245.0 91.6 245.5 89.9 246.1 88.3C248.9 80.9 254.1 62.5 253.8 60.6C253.5 58.7 249.1 54.9 234.8 44.3C232.1 42.4 230.0 40.5 230.0 40.0C230.0 38.5 234.5 38.0 247.6 38.0C256.9 38.0 261.0 37.6 261.7 36.8C262.8 35.4 269.2 18.0 271.2 11.0C271.9 8.5 272.9 6.5 273.4 6.5C274.0 6.5 276.7 13.5 279.6 22.0L284.7 37.5L300.3 38.0C309.3 38.3 316.4 38.9 317.0 39.6C317.7 40.3 315.2 42.7 308.3 47.8C302.9 51.7 297.2 56.0 295.6 57.3L292.7 59.7L297.0 74.8C299.4 83.2 301.0 90.3 300.7 90.7C300.0 91.4 289.2 84.4 280.7 77.8C275.6 73.8 273.0 73.2 270.8 75.2C270.1 75.9 267.5 77.8 265.0 79.5C262.5 81.1 258.5 84.0 256.0 86.0C251.3 89.8 246.4 93.0 245.5 93.0C245.2 93.0 245.0 92.6 245.0 92.1Z" fill="currentColor"/></svg>);
   }
 
-  // The marker. Sits in the question label and says nothing until pressed.
+  // The chips only help once you are looking at the field they sit beside.
+  // This says help exists at all, before anyone is stuck.
+  var HELP_GROUPS = [
+    {s:"Step 2 - Market & customers", ids:["targetCustomer","marketOpportunity","problemGap","competitors","competitiveAdvantage"]},
+    {s:"Step 3 - Vision & strategy",  ids:["vision","positionStatement","values","swot","ip","goals"]},
+    {s:"Step 4 - Making it happen",   ids:["goalExpenses"]},
+    {s:"Step 5 - Finances",           ids:["assets","depreciation","debtors","creditors","drawings","expenses"]}
+  ];
+
+  function HelpChip(){
+    return (
+      <button type="button" onClick={function(){setShowHelp(true);}} aria-label="Help"
+        style={{display:"inline-flex",alignItems:"center",gap:6,background:"#FBF6EA",
+          border:"1px solid #E8D6AC",borderRadius:999,padding:"9px 16px 9px 13px",
+          cursor:"pointer",fontFamily:"inherit",fontSize:14,fontWeight:700,color:"#8C6B1F",
+          whiteSpace:"nowrap",marginRight:10}}>
+        {AndiSvg(17)}Help
+      </button>
+    );
+  }
+
+  function HelpCentre(){
+    var dlgRef=useDialog(showHelp,function(){setShowHelp(false);});
+    if(!showHelp)return null;
+    var hd={fontSize:11,fontWeight:800,letterSpacing:"0.08em",textTransform:"uppercase",
+      color:"#5A6C7E",margin:"20px 0 8px"};
+    return (
+      <div className="bpd-overlay" role="dialog" aria-modal="true" aria-label="Help"
+        style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"rgba(1,35,109,0.45)",
+          display:"flex",alignItems:"flex-start",justifyContent:"center",padding:"28px 16px",zIndex:9999,overflowY:"auto"}}
+        onClick={function(){setShowHelp(false);}}>
+        <div ref={dlgRef} onClick={function(e){e.stopPropagation();}}
+          style={{background:"#fff",borderRadius:14,maxWidth:620,width:"100%",padding:"24px 26px 28px",
+            boxShadow:"0 14px 50px rgba(0,0,0,0.3)"}}>
+          <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:4}}>
+            <div style={{width:34,color:"#D0B16F",flexShrink:0}}>{AndiSvg(40)}</div>
+            <div>
+              <div style={{fontSize:19,fontWeight:700,color:"#01236D"}}>Andi can explain any of these</div>
+              <div style={{fontSize:13.5,color:"#5A6C7E"}}>The same notes appear beside each question as you go.</div>
+            </div>
+          </div>
+
+          {HELP_GROUPS.map(function(g){
+            return (<div key={g.s}>
+              <div style={hd}>{g.s}</div>
+              {g.ids.map(function(id){
+                var h=ANDI[id]; if(!h)return null;
+                var open=helpPick===id;
+                var name=h.n||h.t;
+                return (<div key={id} style={{borderTop:"1px solid #E3E8F0"}}>
+                  <button type="button" onClick={function(){setHelpPick(open?"":id);}}
+                    style={{width:"100%",textAlign:"left",background:"none",border:"none",padding:"10px 0",
+                      cursor:"pointer",fontFamily:"inherit",fontSize:14.5,fontWeight:open?700:500,
+                      color:"#01236D",display:"flex",justifyContent:"space-between",gap:10}}>
+                    <span>{name}</span>
+                    <span style={{color:"#D0B16F",fontWeight:700}}>{open?"\u2212":"+"}</span>
+                  </button>
+                  {open&&(<div style={{padding:"0 0 12px",fontSize:13.5,lineHeight:1.62,color:"#29384A"}}>
+                    {h.p.map(function(t,i){return <p key={i} style={{margin:i?"8px 0 0":0}}>{t}</p>;})}
+                    {h.eg&&<p style={{margin:"9px 0 0",fontSize:13,color:"#5A6C7E",borderLeft:"2px solid #D0B16F",paddingLeft:10}}>{h.eg}</p>}
+                  </div>)}
+                </div>);
+              })}
+            </div>);
+          })}
+
+          <div style={hd}>Keeping your work</div>
+          <div style={{borderTop:"1px solid #E3E8F0",paddingTop:11,fontSize:13.5,lineHeight:1.62,color:"#29384A"}}>
+            <p style={{margin:0}}>Your plan is saved on this device as you type. We never see it and keep no copy, so this browser is the only place it exists.</p>
+            <p style={{margin:"8px 0 0"}}>Use <strong>Back up my plan</strong> at the top to download a file you keep yourself, and <strong>Restore my plan</strong> at the bottom to put it back. The Word and Excel downloads are finished documents and cannot be loaded back in.</p>
+            <p style={{margin:"8px 0 0"}}><a href="https://b-plandiy.com/resources#storage" target="_blank" rel="noopener" style={{color:"#1B4FA8"}}>How to stop your browser clearing it</a></p>
+          </div>
+
+          <div style={hd}>Still stuck</div>
+          <div style={{borderTop:"1px solid #E3E8F0",paddingTop:11,fontSize:13.5,color:"#29384A"}}>
+            Email <a href="mailto:support@b-plandiy.com" style={{color:"#1B4FA8"}}>support@b-plandiy.com</a> and a person will answer.
+          </div>
+
+          <div style={{borderTop:"1px solid #E3E8F0",marginTop:18,paddingTop:14,textAlign:"right"}}>
+            <button type="button" onClick={function(){setShowHelp(false);}}
+              style={{fontFamily:"inherit",fontSize:15,fontWeight:700,padding:"10px 22px",borderRadius:6,
+                border:"none",background:"#01236D",color:"#fff",cursor:"pointer"}}>Close</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // The marker. A bare figure was too quiet to find - it read as decoration
+  // rather than a control, and nobody clicks what does not look clickable.
+  // The words are what make it a button; the figure makes it recognisably the
+  // same one every time.
   function Andi(id){
     if(!ANDI[id])return null;
     var on=helpOpen===id;
     return (
       <button type="button" aria-expanded={on} aria-label={"What is "+ANDI[id].t+"?"}
         onClick={function(){setHelpOpen(on?"":id);}}
-        style={{background:"none",border:"none",padding:"0 0 0 7px",margin:0,cursor:"pointer",
-          color:on?"#8C6B1F":"#D0B16F",verticalAlign:"-3px",display:"inline-block"}}>
-        {AndiSvg(16)}
+        style={{display:"inline-flex",alignItems:"center",gap:5,verticalAlign:"middle",
+          background:on?"#F3E6C6":"#FBF6EA",border:"1px solid "+(on?"#D0B16F":"#E8D6AC"),
+          borderRadius:999,padding:"3px 10px 3px 7px",marginLeft:9,cursor:"pointer",
+          fontFamily:"inherit",fontSize:11.5,fontWeight:700,color:"#8C6B1F",whiteSpace:"nowrap"}}>
+        {AndiSvg(14)}{on?"Hide":"What is this?"}
       </button>
     );
   }
@@ -9932,13 +10027,13 @@ function App(){
           <img src={LOGO_SRC} style={{width:46,height:46,objectFit:"contain"}} alt="Logo"/>
           <span style={{fontWeight:800,color:"#01236D",fontSize:22,letterSpacing:"-0.01em",marginRight:8,borderBottom:"3px solid #D0B16F",paddingBottom:3,lineHeight:1.1}}>B-PlanDIY</span>
           <span style={{display:"inline-flex",flexWrap:"wrap",gap:8,rowGap:8,paddingLeft:14,marginLeft:6,borderLeft:"1px solid #E3E8F0"}}>{AiAccessPill()}{BackupButtons()}</span>
-          <span style={{marginLeft:"auto"}}/>
+          <span style={{marginLeft:"auto"}}/>{HelpChip()}
           {[
             {label:"Summary",action:function(){setShowDirection(true);setShowOutput(false);}},
             {label:"Cashflow",action:function(){setShowDirection(false);setStepAndSave(4);setTimeout(function(){setPreviewTab("cashflow");},50);}},
           ].map(function(item){return <button key={item.label} onClick={item.action} style={Object.assign({fontFamily:"inherit",fontSize:14,fontWeight:700,padding:"11px 20px",borderRadius:10,cursor:"pointer",whiteSpace:"nowrap"}, {background:"#01236D",color:"#fff",border:"1px solid #01236D"})}>{item.label}</button>;})}
         </div>
-        <BackupHelp/>{StorageWarnings()}
+        <BackupHelp/><HelpCentre/>{StorageWarnings()}
         <div style={cardStyle}>
           {StepNav(stepDefs.length)}
           <div style={{fontSize:11,fontWeight:700,color:"#5A6C7E",letterSpacing:"0.09em",textTransform:"uppercase",marginBottom:8}}>Summary</div>
@@ -10008,9 +10103,9 @@ function App(){
         <div style={{display:"flex",flexWrap:"wrap",gap:10,rowGap:10,marginBottom:12}}>
           <button style={Object.assign({},btnSm,{background:"#01236D",color:"#fff",border:"none"})} onClick={function(){setShowOutput(false);setStepAndSave(4);}}>← Edit</button>
           {!loading&&<button style={{fontFamily:"inherit",fontSize:13,fontWeight:600,padding:"9px 18px",borderRadius:6,border:"none",background:"#01236D",color:"#fff",cursor:"pointer"}} onClick={function(){generateWordDoc();}}>Download Word (.docx)</button>}
-          <span style={{marginLeft:"auto"}}/>{AiAccessPill()}{BackupButtons()}
+          <span style={{marginLeft:"auto"}}/>{HelpChip()}{AiAccessPill()}{BackupButtons()}
         </div>
-        <BackupHelp/>{StorageWarnings()}
+        <BackupHelp/><HelpCentre/>{StorageWarnings()}
         {/* Only alongside the buttons it describes. While the plan is still
             being written there is nothing to download, and the note read as
             a comment on the empty box below it. */}
@@ -10075,13 +10170,13 @@ function App(){
         <img src={LOGO_SRC} style={{width:46,height:46,objectFit:"contain"}} alt="Logo"/>
         <span style={{fontWeight:800,color:"#01236D",fontSize:22,letterSpacing:"-0.01em",marginRight:8,borderBottom:"3px solid #D0B16F",paddingBottom:3,lineHeight:1.1}}>B-PlanDIY</span>
           <span style={{display:"inline-flex",flexWrap:"wrap",gap:8,rowGap:8,paddingLeft:14,marginLeft:6,borderLeft:"1px solid #E3E8F0"}}>{AiAccessPill()}{BackupButtons()}</span>
-          <span style={{marginLeft:"auto"}}/>
+          <span style={{marginLeft:"auto"}}/>{HelpChip()}
         {[
           {label:"Summary",action:function(){setShowDirection(true);setShowOutput(false);}},
           {label:"Cashflow",action:function(){setStepAndSave(4);setTimeout(function(){setPreviewTab("cashflow");},50);}},
         ].map(function(item){return <button key={item.label} onClick={item.action} style={Object.assign({fontFamily:"inherit",fontSize:14,fontWeight:700,padding:"11px 20px",borderRadius:10,cursor:"pointer",whiteSpace:"nowrap"}, Object.assign({background:"#01236D",color:"#fff",border:"1px solid #01236D"},(item.label==="Summary"&&step===stepDefs.length-1)?{boxShadow:"0 0 0 3px rgba(208,177,111,0.55)"}:{}))}>{item.label}</button>;})}
       </div>
-      <BackupHelp/>{StorageWarnings()}
+      <BackupHelp/><HelpCentre/>{StorageWarnings()}
       <div style={cardStyle}>
         {StepNav(step)}
         <div style={{fontSize:11,fontWeight:700,color:"#5A6C7E",letterSpacing:"0.09em",textTransform:"uppercase",marginBottom:8}}>{currentStep.label}</div>
