@@ -7936,7 +7936,10 @@ function App(){
         onClick={function(){setShowHelp(false);}}>
         <div ref={dlgRef} onClick={function(e){e.stopPropagation();}}
           style={{background:"#fff",borderRadius:14,maxWidth:620,width:"100%",padding:"24px 26px 28px",
-            boxShadow:"0 14px 50px rgba(0,0,0,0.3)"}}>
+            boxShadow:"0 14px 50px rgba(0,0,0,0.3)",
+            // The card scrolls itself. Relying on the overlay to scroll left
+            // the lower half of the list unreachable on a short window.
+            maxHeight:"calc(100vh - 56px)",overflowY:"auto",WebkitOverflowScrolling:"touch"}}>
           <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:4}}>
             <div style={{width:34,color:"#D0B16F",flexShrink:0}}>{AndiSvg(40)}</div>
             <div>
