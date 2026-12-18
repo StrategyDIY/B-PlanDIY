@@ -2013,6 +2013,7 @@ function App(){
   // storage at load: saved, but we do not know when.
   var savedAtState=useState(function(){try{return localStorage.getItem(STORAGE_KEY)?" ":"";}catch(e){return "";}});var savedAt=savedAtState[0];var setSavedAt=savedAtState[1];
   var showClearState=useState(false);var showClear=showClearState[0];var setShowClear=showClearState[1];
+  var helpOpenState=useState("");var helpOpen=helpOpenState[0];var setHelpOpen=helpOpenState[1];
   // The one-time explanation of where the plan lives. Shown after they have
   // typed something real, never on arrival: before anyone has invested
   // anything there is nothing to protect and no reason to read it. The
@@ -7819,6 +7820,124 @@ function App(){
     );
   }
 
+  var ANDI = {
+    targetCustomer:{t:"a target customer",
+      p:["Describe the people most likely to buy from you - not everyone who could, the ones who actually will.",
+         "Where they are, what they do, and what makes them reach for what you sell. The narrower you are here, the easier every later decision gets."],
+      eg:"People who have come out for a couple of hours and want a quality flat white without leaving the market to find a cafe."},
+    marketOpportunity:{t:"a target market opportunity",
+      p:["Roughly how many of those customers there are, and why there is room for you.",
+         "How wide you count depends on the business - a market stall might count the people through the gate on a Saturday, a software product might count a whole country. Either way, show that enough of the right customers exist, that you can reach them, and that something is currently missing for them."],
+      eg:"The Growers Market draws several hundred people each Saturday and has no decent coffee on site."},
+    problemGap:{t:"the problem or gap",
+      p:["What is going wrong for your customers today, in their words rather than yours.",
+         "A gap is something people already put up with. If nobody is working around anything, there may not be a gap to fill."]},
+    competitors:{t:"a competitor",
+      p:["Who your customers would go to if you did not exist. Include the lazy option - staying home, going without, doing it themselves.",
+         "Name two or three and be fair about what they do well. A plan that says the competition is useless reads as someone who has not looked."]},
+    competitiveAdvantage:{t:"a competitive advantage",
+      p:["The reason someone picks you over the ones you just named - and it has to be something they would actually notice.",
+         "Cheaper, closer, faster, better, or simply there when the others are not. If it would take a competitor a year to copy, it is a real advantage."],
+      eg:"The cart goes to where the customers already are, so they never have to leave the event."},
+    swot:{t:"a SWOT",
+      p:["Strengths and weaknesses sit inside the business and you control them. Opportunities and threats sit outside it and you do not.",
+         "The useful half is weaknesses and threats. Anyone reading this already assumes you rate your strengths."]},
+    ip:{t:"intellectual property",
+      p:["Anything the business owns that a competitor cannot simply copy - a registered name or logo, a recipe, a customer list, software you wrote.",
+         "Most small businesses have less than they think, and that is fine. Leave it blank rather than stretching."]},
+    vision:{t:"a vision",
+      p:["Where you want the business to be in three to five years, written as if it has already happened.",
+         "One or two sentences. It is a direction to steer by, not a promise to anyone."],
+      eg:"By 2028, be the most trusted coffee cart for weekend market shoppers across Northland."},
+    positionStatement:{t:"a position statement",
+      p:["One or two sentences saying who you serve, what you offer them, and why they would pick you over the alternatives.",
+         "It is the answer you would give someone at a barbecue who asked what your business does."],
+      eg:"For coffee lovers at markets and events who want a barista coffee, Rolling Beans is a mobile espresso cart that brings cafe quality straight to them."},
+    values:{t:"a value",
+      p:["The handful of things you will not trade away when it gets hard. Three or four, no more.",
+         "Useful values rule something out. If the opposite would be absurd for anyone to claim, it is not telling a reader anything."],
+      eg:"Mobility - the cart moves to where the gap is, rather than waiting for people to come to us."},
+    goals:{t:"a goal",
+      p:["Three to six things you will actually do in the next year, each with a number and a date on it.",
+         "Grow sales is a wish. Secure a regular Saturday site by March is a goal - you will know on the day whether you did it."]},
+    goalExpenses:{t:"the cost of a goal",
+      p:["What this goal will cost you that you are not already spending.",
+         "Being honest here is what turns a goal into a plan. If it needs $4,000 you do not have, better to find that out now than in June."]},
+    assets:{t:"equipment you own",
+      p:["Equipment you already own and will keep using - the van, the machine, the laptop.",
+         "Enter what it is worth now, not what you paid. If it has been in the business a while, that is its written down value after depreciation."]},
+    depreciation:{t:"depreciation",
+      p:["How much value has already been written off this asset in earlier years.",
+         "Original cost less depreciation to date gives what it is worth in your books today. Your accountant's last set of financials will show it."]},
+    debtors:{t:"money owed to you",
+      p:["Money customers already owe you for work you have done but have not been paid for.",
+         "It is not in your bank yet, so the forecast treats it as cash arriving later rather than money you have now."]},
+    creditors:{t:"money you owe",
+      p:["Bills you have received but not yet paid - suppliers, contractors, anything on account.",
+         "The mirror of the line above. If customers pay you in 60 days and your suppliers want paying in 7, you are funding that gap yourself."]},
+    drawings:{t:"drawings",
+      p:["What you take out of the business to live on.",
+         "If you are a sole trader this is not a wage and not an expense - it comes out of profit. Leaving it out is the most common way a forecast flatters itself."]},
+    expenses:{t:"a monthly expense",
+      p:["The costs that turn up whether you sell anything or not - rent, insurance, phone, subscriptions, accounting.",
+         "Leave out the cost of the thing you sell. That belongs in the cost per sale, because it only happens when a sale does."]}
+  };
+
+  // ------------------------------------------------------------------
+  // Andi - the figure from the logo, used to explain the wording. The name
+  // is spelled through the middle of B-pl(andi)y.
+  //
+  // Written help rather than an AI call: these questions have one right
+  // answer each, the set is finite, and someone stuck on "what is a position
+  // statement" wants the same two sentences every time, instantly, whether
+  // or not they have paid for the AI.
+  //
+  // It never appears unasked. That was Clippy's actual sin.
+  // ------------------------------------------------------------------
+  function AndiSvg(h){
+    return (<svg viewBox="0 0 323 372" style={{height:h,width:"auto",display:"block",margin:"0 auto"}} aria-hidden="true" focusable="false">
+      <path d="M93.6 366.1C93.2 365.6 93.5 363.9 94.1 362.3C94.7 360.8 96.0 355.3 97.1 350.1C98.2 344.9 99.3 340.3 99.6 339.8C100.2 338.8 102.7 321.3 104.5 305.0C106.9 282.9 106.2 270.6 101.0 248.0C99.7 242.8 98.5 237.5 98.3 236.3C98.0 235.1 95.1 231.3 91.9 227.8C88.7 224.3 86.0 221.3 86.0 221.0C86.0 220.7 85.2 219.8 84.2 218.9C82.1 217.0 54.3 186.8 46.9 178.3C45.4 176.6 43.9 175.1 43.4 174.9C42.9 174.7 41.3 172.8 39.9 170.7C38.4 168.6 34.1 163.7 30.3 159.7C23.9 153.1 20.8 149.7 9.8 137.1C5.7 132.5 4.7 128.4 7.8 129.4C8.8 129.8 13.9 132.8 19.2 136.3C24.5 139.7 30.1 143.3 31.6 144.2C33.2 145.1 40.1 149.5 47.0 153.9C53.9 158.3 63.1 164.0 67.5 166.7C71.9 169.3 76.2 171.9 77.1 172.5C78.0 173.0 82.1 175.5 86.1 177.9C90.2 180.3 95.1 183.3 97.0 184.5C98.9 185.8 104.5 189.2 109.5 192.0L118.5 197.2L136.5 196.7C150.2 196.4 155.4 195.9 158.5 194.6C162.5 192.9 166.7 188.9 178.0 176.2C181.6 172.1 186.4 166.7 188.7 164.2C191.1 161.6 194.2 157.7 195.7 155.6C197.2 153.4 199.8 150.3 201.4 148.6C206.9 142.7 221.5 126.4 227.5 119.5C236.3 109.3 242.0 103.6 242.7 104.3C243.0 104.7 240.7 110.6 237.6 117.4C234.5 124.3 232.0 130.4 232.0 131.0C232.0 131.5 231.7 132.0 231.2 132.0C230.8 132.0 229.6 134.1 228.6 136.8C227.5 139.4 221.8 151.4 216.0 163.5C210.1 175.6 202.3 191.8 198.7 199.5C195.1 207.2 190.0 217.5 187.5 222.3C183.2 230.4 182.7 231.9 181.9 241.3C179.2 272.9 172.6 306.5 162.0 342.5C159.6 351.0 155.6 362.1 154.2 364.8L152.9 367.0L123.5 367.0C106.8 367.0 93.9 366.6 93.6 366.1Z" fill="currentColor"/>
+      <path d="M127.7 183.9C119.1 182.5 111.5 176.9 107.5 168.9C102.7 159.6 103.0 147.4 108.2 139.8C109.2 138.4 110.0 136.8 110.0 136.3C110.0 132.9 123.2 125.8 130.7 125.2C148.2 123.7 162.0 137.1 162.0 155.4C162.0 170.6 152.0 181.2 135.0 184.3C133.6 184.5 130.4 184.4 127.7 183.9Z" fill="currentColor"/>
+      <path d="M245.0 92.1C245.0 91.6 245.5 89.9 246.1 88.3C248.9 80.9 254.1 62.5 253.8 60.6C253.5 58.7 249.1 54.9 234.8 44.3C232.1 42.4 230.0 40.5 230.0 40.0C230.0 38.5 234.5 38.0 247.6 38.0C256.9 38.0 261.0 37.6 261.7 36.8C262.8 35.4 269.2 18.0 271.2 11.0C271.9 8.5 272.9 6.5 273.4 6.5C274.0 6.5 276.7 13.5 279.6 22.0L284.7 37.5L300.3 38.0C309.3 38.3 316.4 38.9 317.0 39.6C317.7 40.3 315.2 42.7 308.3 47.8C302.9 51.7 297.2 56.0 295.6 57.3L292.7 59.7L297.0 74.8C299.4 83.2 301.0 90.3 300.7 90.7C300.0 91.4 289.2 84.4 280.7 77.8C275.6 73.8 273.0 73.2 270.8 75.2C270.1 75.9 267.5 77.8 265.0 79.5C262.5 81.1 258.5 84.0 256.0 86.0C251.3 89.8 246.4 93.0 245.5 93.0C245.2 93.0 245.0 92.6 245.0 92.1Z" fill="currentColor"/></svg>);
+  }
+
+  // The marker. Sits in the question label and says nothing until pressed.
+  function Andi(id){
+    if(!ANDI[id])return null;
+    var on=helpOpen===id;
+    return (
+      <button type="button" aria-expanded={on} aria-label={"What is "+ANDI[id].t+"?"}
+        onClick={function(){setHelpOpen(on?"":id);}}
+        style={{background:"none",border:"none",padding:"0 0 0 7px",margin:0,cursor:"pointer",
+          color:on?"#8C6B1F":"#D0B16F",verticalAlign:"-3px",display:"inline-block"}}>
+        {AndiSvg(16)}
+      </button>
+    );
+  }
+
+  // The answer, rendered straight after the label it belongs to.
+  function AndiSays(id){
+    if(helpOpen!==id||!ANDI[id])return null;
+    var h=ANDI[id];
+    return (
+      <div style={{display:"flex",gap:12,alignItems:"flex-start",margin:"9px 0 13px"}}>
+        <div style={{flexShrink:0,width:46,color:"#D0B16F",textAlign:"center"}}>
+          {AndiSvg(50)}
+          <div style={{fontSize:10,fontWeight:700,letterSpacing:"0.06em",marginTop:2}}>Andi</div>
+        </div>
+        <div style={{flex:1,background:"#fff",border:"1.5px solid #D0B16F",borderRadius:12,
+          padding:"12px 15px",fontSize:13.5,lineHeight:1.62,color:"#29384A",
+          boxShadow:"0 3px 13px rgba(1,35,109,0.06)"}}>
+          {h.p.map(function(txt,i){return <p key={i} style={{margin:i?"8px 0 0":0}}>{txt}</p>;})}
+          {h.eg&&<p style={{margin:"9px 0 0",fontSize:13,color:"#5A6C7E",borderLeft:"2px solid #D0B16F",paddingLeft:10}}>{h.eg}</p>}
+          <button type="button" onClick={function(){setHelpOpen("");}}
+            style={{marginTop:9,background:"none",border:"none",padding:0,cursor:"pointer",
+              fontFamily:"inherit",fontSize:12.5,color:"#5A6C7E",textDecoration:"underline"}}>Close</button>
+        </div>
+      </div>
+    );
+  }
+
   // A finished Word or Excel file looks far more like a saved copy of the
   // work than the backup does - it is prominent, it is the payoff, and it
   // is a format people have used all their working lives. So someone can
@@ -8216,7 +8335,8 @@ function App(){
           <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Business history / origin</div>
           {RT("history","e.g. I had been doing this for ten years for someone else and wanted to do it properly...",3)}
           <div style={{marginBottom:14}}/>
-          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>What is the problem solved or gap in the market?</div>
+          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>What is the problem solved or gap in the market?{Andi("problemGap")}</div>
+          {AndiSays("problemGap")}
           {RT("problem","e.g. I spotted a gap in the market when...",3,"What is the problem solved or gap in the market?")}
           <div style={{marginBottom:14}}/>
           </>)}
@@ -8226,7 +8346,8 @@ function App(){
               for rather than as a blank box asking for a composed sentence.
               The statement itself stays below, editable: fill the blanks and
               it writes itself, or ignore them and write your own. */}
-          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Position Statement</div>
+          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Position Statement{Andi("positionStatement")}</div>
+          {AndiSays("positionStatement")}
           <span style={{fontSize:13,color:"#29384A",marginBottom:8,display:"block"}}>Four short phrases, a few words each, and the statement writes itself. Most of the AI suggestions later are built from it.</span>
           {POS_ROWS.map(function(r){
             return (<div key={r.k} style={{display:"flex",alignItems:"center",gap:10,marginBottom:9,flexWrap:"wrap"}}>
@@ -8317,7 +8438,8 @@ function App(){
               also read by the competitive-advantage prompt in Step 2, which
               used to sit ABOVE this field: pressing that Suggest button while
               filling the form top to bottom always sent "none stated". */}
-          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>What Intellectual Property does your business have?</div>
+          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>What Intellectual Property does your business have?{Andi("ip")}</div>
+          {AndiSays("ip")}
           {RT("ip","e.g. Registered trademark, proprietary software. Or: none.",2)}
           <div style={{marginBottom:14}}/>
           </>)}
@@ -8338,7 +8460,8 @@ function App(){
           <div style={{marginBottom:14}}/>
           </>)}
           {sw("target")&&(<>
-          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Who is the target customer/market?</div>
+          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Who is the target customer/market?{Andi("targetCustomer")}</div>
+          {AndiSays("targetCustomer")}
           <div style={{display:"flex",alignItems:"center",gap:0}}><button style={tcLoading?suggestBtnBusy:suggestBtn} onClick={function(){suggestTargetCust();}} disabled={tcLoading}>{tcLoading?busyLabel("Working on it\u2026"):"Suggest with AI"}</button>{ReviseButtons({id:"tc",has:!!(fdRef.current.targetCust||"").trim(),loading:tcLoading,run:suggestTargetCust})}{FreeTag()}<span style={{fontSize:11,color:"#29384A",marginLeft:8,fontStyle:"italic"}}>Remember to fact check AI suggestions and add any other relevant information.</span></div>
           <div key={"tc-"+tcVersion} style={{marginTop:8}}>
             <textarea rows={1} ref={growRef} onInput={growOn} style={ta(3)} defaultValue={fdRef.current.targetCust||""} placeholder="e.g. Small business owners aged 30-50..." onChange={function(e){fdRef.current.targetCust=e.target.value;saveToStorage();}}/>
@@ -8346,7 +8469,8 @@ function App(){
           <div style={{marginBottom:14}}/>
           </>)}
           {sw("market")&&(<>
-          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>What is the target market opportunity (estimated)?</div>
+          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>What is the target market opportunity (estimated)?{Andi("marketOpportunity")}</div>
+          {AndiSays("marketOpportunity")}
           <div style={{display:"flex",alignItems:"center",gap:0}}><button style={msLoading?suggestBtnBusy:suggestBtn} onClick={function(){suggestMarketSize();}} disabled={msLoading}>{msLoading?busyLabel("Working on it\u2026"):"Suggest with AI"}</button>{ReviseButtons({id:"ms",has:!!(fdRef.current.marketSize||"").trim(),loading:msLoading,run:suggestMarketSize})}{FreeTag()}<span style={{fontSize:11,color:"#29384A",marginLeft:8,fontStyle:"italic"}}>Remember to fact check AI suggestions and add any other relevant information.</span></div>
           <div key={"ms-"+msVersion} style={{marginTop:8}}>
             <textarea rows={1} ref={growRef} onInput={growOn} style={ta(3)} defaultValue={fdRef.current.marketSize||""} placeholder="e.g. SME accounting software, roughly $120M a year in our region..." onChange={function(e){fdRef.current.marketSize=e.target.value;saveToStorage();}}/>
@@ -8354,7 +8478,8 @@ function App(){
           <div style={{marginBottom:14}}/>
           </>)}
           {sw("competitors")&&(<>
-          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Who are the main competitors to your business and how does your business differ from them?</div>
+          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Who are the main competitors to your business and how does your business differ from them?{Andi("competitors")}</div>
+          {AndiSays("competitors")}
           <div style={{display:"flex",alignItems:"center",gap:0}}><button style={compLoading?suggestBtnBusy:suggestBtn} onClick={function(){suggestCompetitors();}} disabled={compLoading}>{compLoading?busyLabel("Working on it\u2026"):"Suggest with AI"}</button>{ReviseButtons({id:"comp",has:!!(fdRef.current.competitors||"").trim(),loading:compLoading,run:suggestCompetitors})}<span style={{fontSize:11,color:"#29384A",marginLeft:8,fontStyle:"italic"}}>Remember to fact check AI suggestions and add any other relevant information.</span></div>
           <div key={"comp-"+compVersion} style={{marginTop:8}}>
             <textarea rows={1} ref={growRef} onInput={growOn} style={ta(3)} defaultValue={fdRef.current.competitors||""} placeholder="e.g. Xero (market leader, feature-rich but expensive)..." onChange={function(e){fdRef.current.competitors=e.target.value;saveToStorage();}}/>
@@ -8370,7 +8495,8 @@ function App(){
           <div style={{marginBottom:14}}/>
           </>)}
           {sw("advantage")&&(<>
-          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>What is the competitive advantage or unique selling point of your business compared to your competitors?</div>
+          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>What is the competitive advantage or unique selling point of your business compared to your competitors?{Andi("competitiveAdvantage")}</div>
+          {AndiSays("competitiveAdvantage")}
           <div style={{display:"flex",alignItems:"center",gap:0}}><button style={advLoading?suggestBtnBusy:suggestBtn} onClick={function(){suggestAdvantage();}} disabled={advLoading}>{advLoading?busyLabel("Working on it\u2026"):"Suggest with AI"}</button>{ReviseButtons({id:"adv",has:!!(fdRef.current.advantage||"").trim(),loading:advLoading,run:suggestAdvantage})}<span style={{fontSize:11,color:"#29384A",marginLeft:8,fontStyle:"italic"}}>Remember to fact check AI suggestions and add any other relevant information.</span></div>
           <div key={"adv-"+advVersion} style={{marginTop:8}}>
             <textarea rows={1} ref={growRef} onInput={growOn} style={ta(2)} defaultValue={fdRef.current.advantage||""} placeholder="What makes you better or different?" onChange={function(e){fdRef.current.advantage=e.target.value;saveToStorage();}}/>
@@ -8386,7 +8512,8 @@ function App(){
     {label:"Step 3 of 5 - Vision & Strategy",title:"Tell us how you see the future of your business",desc:"What does success look like?",
       render:function(){return (<>
           {sw("swot")&&(<>
-          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>SWOT Analysis</div>
+          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>SWOT Analysis{Andi("swot")}</div>
+          {AndiSays("swot")}
           <div style={{display:"flex",alignItems:"center",gap:0}}><button style={goalLoading?suggestBtnBusy:suggestBtn} onClick={function(){suggestSWOT();}} disabled={!!goalLoading}>{goalLoading?busyLabel("Working on it\u2026"):"Suggest with AI"}</button>{ReviseButtons({id:"swot",has:!!((fdRef.current.swotS||"")+(fdRef.current.swotW||"")).trim(),loading:!!goalLoading,run:suggestSWOT})}<span style={{fontSize:11,color:"#29384A",marginLeft:8,fontStyle:"italic"}}>Remember to fact check AI suggestions and add any other Strengths, Weaknesses, Opportunities, Threats the business has.</span></div>
           <div key={"swot-"+swotVersion} style={{display:"flex",flexDirection:"column",gap:10,marginTop:10}}>
             {[{id:"swotS",l:"Strengths",h:"What your business does well",ph:"e.g. Strong technical team, first-mover advantage..."},{id:"swotW",l:"Weaknesses",h:"What your business could do better",ph:"e.g. Limited marketing budget..."},{id:"swotO",l:"Opportunities",h:"The possibilities available",ph:"e.g. Growing market, underserved segment..."},{id:"swotT",l:"Threats",h:"The risks to your business",ph:"e.g. Well-funded competitors..."}].map(function(x){return (<div key={x.id}><label style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:3,display:"block"}}>{x.l}</label><span style={{fontSize:13,color:"#29384A",marginBottom:5,display:"block"}}>{x.h}</span><textarea rows={1} ref={growRef} onInput={growOn} style={ta(2)} defaultValue={fdRef.current[x.id]||""} placeholder={x.ph} onChange={function(e){fdRef.current[x.id]=e.target.value;saveToStorage();}}/></div>);})}
@@ -8394,7 +8521,8 @@ function App(){
           <div style={{marginBottom:14}}/>
           </>)}
           {sw("vision")&&(<>
-          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Vision</div>
+          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Vision{Andi("vision")}</div>
+          {AndiSays("vision")}
           <span style={{fontSize:13,color:"#29384A",marginBottom:5,display:"block"}}>By (year) be the (ambition) for (who)</span>
           <div style={{display:"flex",alignItems:"center",gap:0}}><button style={visLoading?suggestBtnBusy:suggestBtn} onClick={function(){suggestVision();}} disabled={visLoading}>{visLoading?busyLabel("Working on it…"):"Suggest with AI"}</button>{ReviseButtons({id:"vis",has:!!(fdRef.current.vision||"").trim(),loading:visLoading,run:suggestVision})}<span style={{fontSize:11,color:"#29384A",marginLeft:8,fontStyle:"italic"}}>Remember to fact check AI suggestions and change anything that is not the ambition you have for your business.</span></div>
           <div key={"vis-"+visVersion} style={{marginTop:8}}>
@@ -8403,13 +8531,15 @@ function App(){
           <div style={{marginBottom:14}}/>
           </>)}
           {sw("pos3")&&(<>
-          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Position Statement</div>
+          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Position Statement{Andi("positionStatement")}</div>
+          {AndiSays("positionStatement")}
           <div style={{fontSize:13,color:"#5A6C7E",marginBottom:5}}>Entered in Step 1. To change it, go back to <button style={{fontFamily:"inherit",fontSize:13,fontWeight:600,color:"#01236D",background:"none",border:"none",padding:0,cursor:"pointer",textDecoration:"underline"}} onClick={function(){setStepAndSave(0);window.scrollTo(0,0);}}>Step 1 - Business Details</button>.</div>
           <div style={Object.assign({},ta(3),{background:"#FCFCFA",color:"#5A6C7E",whiteSpace:"pre-wrap",cursor:"not-allowed",overflow:"auto"})}>{fdRef.current.position||"Not yet entered - add it in Step 1."}</div>
           <div style={{marginBottom:14}}/>
           </>)}
           {sw("values")&&(<>
-          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Values</div><div style={{fontSize:13,color:"#5A6C7E",marginBottom:6}}>The principles that guide your business</div>
+          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Values{Andi("values")}</div>
+          {AndiSays("values")}<div style={{fontSize:13,color:"#5A6C7E",marginBottom:6}}>The principles that guide your business</div>
           <div style={{display:"flex",alignItems:"center",gap:0}}><button style={valLoading?suggestBtnBusy:suggestBtn} onClick={function(){suggestValues();}} disabled={valLoading}>{valLoading?busyLabel("Working on it…"):"Suggest with AI"}</button>{ReviseButtons({id:"val",has:!!(fdRef.current.values||"").trim(),loading:valLoading,run:suggestValues})}<span style={{fontSize:11,color:"#29384A",marginLeft:8,fontStyle:"italic"}}>Remember to fact check AI suggestions and change anything that is not how you actually run your business.</span></div>
           <div key={"val-"+valVersion} style={{marginTop:8}}>
             <textarea rows={1} ref={growRef} onInput={growOn} style={ta(3)} defaultValue={fdRef.current.values||""} placeholder="e.g. Simplicity - we remove complexity, not add to it..." onChange={function(e){fdRef.current.values=e.target.value;saveToStorage();}}/>
@@ -8417,7 +8547,8 @@ function App(){
           <div style={{marginBottom:14}}/>
           </>)}
           {sw("goals")&&(<>
-          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Goals</div>
+          <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Goals{Andi("goals")}</div>
+          {AndiSays("goals")}
           <span style={{fontSize:13,color:"#29384A",marginBottom:6,display:"block"}}>The main steps to achieve success</span>
           <div style={{display:"flex",alignItems:"center",gap:0,marginBottom:8}}><button style={goalLoading?suggestBtnBusy:suggestBtn} onClick={function(){suggestGoals();}} disabled={goalLoading}>{goalLoading?busyLabel("Working on it\u2026"):"Suggest with AI"}</button>{ReviseButtons({id:"goals",has:goals.some(function(g){return !!(g||"").trim();}),loading:!!goalLoading,run:suggestGoals})}<span style={{fontSize:11,color:"#29384A",marginLeft:8,fontStyle:"italic"}}>Remember to fact check AI suggestions and add any other Goals the business should have.</span></div>
           <div style={{display:"flex",flexDirection:"column",gap:8}}>
@@ -8498,7 +8629,8 @@ function App(){
               </div>
             </div>
             <div style={{flex:"1 1 300px",minWidth:0}}>
-              <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Which expenses will increase to deliver each goal?</div>
+              <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Which expenses will increase to deliver each goal?{Andi("goalExpenses")}</div>
+          {AndiSays("goalExpenses")}
               <span style={{fontSize:13,color:"#29384A",marginBottom:6,display:"block"}}>Pick the category and give the 12-month amount. For a new hire or contractor, choose Team or Contractors and enter the annual amount and start month.</span>
               <div style={{marginBottom:6}}><button style={geLoading?suggestBtnBusy:suggestBtn} onClick={suggestGoalExpenses} disabled={geLoading}>{geLoading?busyLabel("Working on it\u2026"):"Suggest with AI"}</button></div>
               <div key={"ge-"+geVersion}>
@@ -8773,7 +8905,8 @@ function App(){
               </div>
               <div style={{flex:"1 1 320px",minWidth:0}}>
                 <div style={{marginBottom:14}}>
-                  <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>How much do you need to draw from the business?</div>
+                  <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>How much do you need to draw from the business?{Andi("drawings")}</div>
+          {AndiSays("drawings")}
                   <span style={{fontSize:12.5,color:"#5A6C7E",marginBottom:5,display:"block",lineHeight:1.5,minHeight:38}}>What you need to live on. Say whether that is a year or a month.</span>
                   <input style={inp} defaultValue={fdRef.current.needIncome||""} placeholder="e.g. 60,000 a year" onChange={function(e){fdRef.current.needIncome=e.target.value;saveToStorage();refreshLive();}}/>
                   {String(fdRef.current.needIncome||"").trim()&&(
@@ -8923,12 +9056,14 @@ function App(){
                 </div>
                 {finDetail&&(<>
                 <div style={{marginBottom:14}}>
-                  <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Owed to you on day one</div>
+                  <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Owed to you on day one{Andi("debtors")}</div>
+          {AndiSays("debtors")}
                   <span style={{fontSize:12.5,color:"#5A6C7E",marginBottom:5,display:"block",lineHeight:1.5}}>Invoices already out that have not been paid. They come in during month 1 &mdash; enter the full amount that will be banked.{taxReg?" That includes "+taxLabel()+": the whole invoice lands in the bank, and the "+taxLabel()+" on it was already in your last return, so the forecast does not charge it again.":""}</span>
                   <input style={inp} defaultValue={fdRef.current.openDebtors||""} placeholder="e.g. 3,000" onChange={function(e){fdRef.current.openDebtors=e.target.value;saveToStorage();refreshLive();}}/>
                 </div>
                 <div style={{marginBottom:14}}>
-                  <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Equipment and vehicles you own</div>
+                  <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Equipment and vehicles you own{Andi("assets")}</div>
+          {AndiSays("assets")}
                   <span style={{fontSize:12.5,color:"#5A6C7E",marginBottom:5,display:"block",lineHeight:1.5}}>What they are worth now. Only needed if you want depreciation worked out for you.</span>
                   <input style={inp} defaultValue={fdRef.current.openAssets||""} placeholder="e.g. 30,000" onChange={function(e){fdRef.current.openAssets=e.target.value;saveToStorage();refreshLive();}}/>
                 </div>
@@ -8949,7 +9084,8 @@ function App(){
               <div style={{flex:"1 1 300px",minWidth:0}}>
                 {finDetail&&(<>
                 <div style={{marginBottom:14}}>
-                  <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Owed by you on day one</div>
+                  <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Owed by you on day one{Andi("creditors")}</div>
+          {AndiSays("creditors")}
                   <span style={{fontSize:12.5,color:"#5A6C7E",marginBottom:5,display:"block",lineHeight:1.5}}>Supplier bills already received and not yet paid. They go out in month 1 &mdash; enter the full amount you will pay.{taxReg?" That includes "+taxLabel()+", for the same reason: the credit was already claimed in your last return.":""}</span>
                   <input style={inp} defaultValue={fdRef.current.openCreditors||""} placeholder="e.g. 5,000" onChange={function(e){fdRef.current.openCreditors=e.target.value;saveToStorage();refreshLive();}}/>
                 </div>
@@ -9477,7 +9613,8 @@ function App(){
             </div>
             </>)}
             {fw("spend")&&(<>
-            <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Monthly expenses</div>
+            <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Monthly expenses{Andi("expenses")}</div>
+          {AndiSays("expenses")}
             <span style={{fontSize:13,color:"#29384A",marginBottom:5,display:"block"}}>Do not include tax payments here - tax is calculated separately from the tax rate above.</span>
             <div style={{marginBottom:10}}>
               <button style={expAiLoad?suggestBtnBusy:suggestBtn} disabled={expAiLoad} onClick={function(){suggestExpenses();}}>
