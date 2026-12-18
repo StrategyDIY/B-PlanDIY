@@ -2864,7 +2864,13 @@ function App(){
 
   // "2:47pm" - the form the saved note shows.
   function clockOf(ms){
-    var d=new Date(ms);var h=d.getHours();var m=d.getMinutes();
+    var d=new Date(ms);
+    // A bare clock time from three days ago reads as three minutes ago.
+    if(d.toDateString()!==new Date().toDateString()){
+      var mo=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+      return d.getDate()+" "+mo[d.getMonth()];
+    }
+    var h=d.getHours();var m=d.getMinutes();
     var ap=h<12?"am":"pm";var h12=h%12;if(h12===0)h12=12;
     return h12+":"+(m<10?"0":"")+m+ap;
   }
@@ -2872,7 +2878,7 @@ function App(){
   function saveToStorage(){
     try{
       saveRev.current=saveRev.current+1;
-      var payload=Object.assign({},fdRef.current,{_rev:saveRev.current});
+      var payload=Object.assign({},fdRef.current,{_rev:saveRev.current,_savedAt:Date.now()});
       localStorage.setItem(STORAGE_KEY,JSON.stringify(payload));
       // Kept in a ref, not state: the form inputs are uncontrolled on
       // purpose, and a setState here would re-render the whole app on
@@ -2900,6 +2906,13 @@ function App(){
   useEffect(function(){
     try{ seenNoteRef.current=!!localStorage.getItem("bpd_seen_storage_note"); }catch(e){ seenNoteRef.current=true; }
     try{ setLastBackup(parseInt(localStorage.getItem("bpd_last_backup")||"0",10)||0); }catch(e){}
+    // Pick the real time of the last save out of the stored plan, so the
+    // note reads correctly from the moment the page opens rather than
+    // waiting for the next keystroke.
+    try{
+      var at=(JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}")||{})._savedAt||0;
+      if(at){ lastSavedRef.current=at; setSavedAt(clockOf(at)); }
+    }catch(e){}
     baseVolRef.current=typedVolume(fdRef.current);
   },[]);
 
@@ -7894,16 +7907,14 @@ function App(){
     // fields above, so the row read as more of the card rather than as
     // controls. Restore takes the same ice fill as Back up my plan in the
     // header - they are a pair - and feedback gets a lighter neutral.
-    var quiet=Object.assign({},pill,{background:"#F1F4F9",border:"1px solid #DDE4EE",color:"#5A6C7E"});
+    var quiet=Object.assign({},pill,{background:"#FBF6EA",border:"1px solid #E8D6AC",color:"#7A5E18"});
     var blue=Object.assign({},pill,{background:"#EAF0F9",border:"1px solid #CFE0F2",color:"#01236D"});
     var red=Object.assign({},pill,{background:"#FDEEEB",border:"1px solid #F2CFC7",color:"#B14A38"});
     var ic={flexShrink:0};
     return (
       <div style={{padding:"14px 0 4px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
-        <span style={{display:"inline-flex",gap:10,flexWrap:"wrap"}}>
           <button style={blue} onClick={importData}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Restore my plan</button>
-          <button style={quiet} onClick={function(){setShowFeedback(true);}}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Give feedback</button>
-        </span>
+        <button style={quiet} onClick={function(){setShowFeedback(true);}}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Give feedback</button>
         <button style={red} onClick={function(){setShowClear(true);}}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={ic}><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>Clear plan</button>
         <ClearChoice/>
       </div>
@@ -9856,7 +9867,10 @@ function App(){
           <span style={{marginLeft:"auto"}}/>{AiAccessPill()}{BackupButtons()}
         </div>
         <BackupHelp/>{StorageWarnings()}
-        {NotABackupNote()}
+        {/* Only alongside the buttons it describes. While the plan is still
+            being written there is nothing to download, and the note read as
+            a comment on the empty box below it. */}
+        {!loading&&NotABackupNote()}
         {!loading&&!!planHtml&&BrandingPanel()}
         <div style={cardStyle}>
           {tab==="plan"&&(
