@@ -2655,8 +2655,15 @@ export default function App(){
     // note reads correctly from the moment the page opens rather than
     // waiting for the next keystroke.
     try{
-      var at=(JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}")||{})._savedAt||0;
+      var stored=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}")||{};
+      var at=stored._savedAt||0;
       if(at){ lastSavedRef.current=at; setSavedAt(clockOf(at)); }
+      // Carry the revision counter forward across the reload. It used to
+      // restart at zero every page load while the stored _rev kept
+      // climbing, so the first focus event compared this session's 0
+      // against weeks of saves and announced a change in another tab that
+      // had never happened. It only stopped once you saved once.
+      saveRev.current=stored._rev||0;
     }catch(e){}
     baseVolRef.current=typedVolume(fdRef.current);
   },[]);
