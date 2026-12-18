@@ -21,9 +21,10 @@ const TABLE = 'Users';
 // Three tiers replaced the single $29 unlock on 17 Dec 2026: $29 for 30 days,
 // $79 for 90, and $199 for 90 with guided support.
 const TIERS = {
-  starter:  { days: 30, product: 'B-PlanDIY - 1 Month Access' },
-  standard: { days: 90, product: 'B-PlanDIY - 3 Month Access' },
-  guided:   { days: 90, product: 'B-PlanDIY - 3 Month Access + Guided Support', support: true }
+  starter:  { days: 30, product: 'B-PlanDIY - 1 Month Access', period: 'one month of access' },
+  standard: { days: 90, product: 'B-PlanDIY - 3 Month Access', period: 'three months of access' },
+  guided:   { days: 90, product: 'B-PlanDIY - 3 Month Access + Guided Support', support: true,
+              period: 'three months of access, with guided support' }
 };
 
 // The three list prices, in cents - see the note in stripe-webhook.js. An
@@ -400,12 +401,12 @@ exports.handler = async (event) => {
             </div>
             <div style="background:#fff;padding:32px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px;">
               <p style="font-size:16px;">Hi ${esc(data.name)},</p>
-              <p style="font-size:15px;color:#374151;">Thanks for signing up to B-PlanDIY. Your 3-month access is now active.</p>
+              <p style="font-size:15px;color:#374151;">Thanks for signing up to B-PlanDIY. Your ${spec.period} is now active.</p>
               <p style="font-size:15px;color:#374151;">Your access expires on <strong>${expiryDate}</strong>.</p>
               <div style="text-align:center;margin:28px 0;">
                 <a href="https://b-plandiy.com/app.html" style="background:#d0b16f;color:#fff;padding:14px 32px;border-radius:8px;font-weight:700;font-size:16px;text-decoration:none;">Go to the app</a>
               </div>
-              <p style="font-size:14px;color:#6b7280;">You will also be added to our private WhatsApp community shortly, and invited to our free business planning seminars.</p>
+              ${spec.support ? `<p style="font-size:14px;color:#6b7280;">Your booking link and my WhatsApp number are in your receipt email - book the first session before you open the app.</p>` : `<p style="font-size:14px;color:#6b7280;">Our free online seminars are open to everyone: <a href="https://b-plandiy.com/seminars" style="color:#01236d;">b-plandiy.com/seminars</a></p>`}
               <p style="font-size:14px;color:#6b7280;">Any questions? Email us at <a href="mailto:support@b-plandiy.com" style="color:#01236d;">support@b-plandiy.com</a></p>
             </div>
           </div>
@@ -436,7 +437,7 @@ exports.handler = async (event) => {
               <p style="font-size:15px;color:#374151;"><strong>How they heard:</strong> ${esc(data.referral) || '-'}</p>
               <p style="font-size:13px;color:#6b7280;"><strong>Stripe session:</strong> ${esc(paid.id)}</p>
               <p style="font-size:15px;color:#374151;"><strong>Access expires:</strong> ${expiryDate}</p>
-              <p style="font-size:13px;color:#6b7280;margin-top:16px;">Remember to add them to the WhatsApp group!</p>
+              <p style="font-size:13px;color:#6b7280;margin-top:16px;"><strong>Tier:</strong> ${spec.product}</p>
               ${airtableFailed ? `<p style="font-size:15px;color:#B14A38;font-weight:700;margin-top:16px;">WARNING: this customer was NOT saved to Airtable. ${airtableFailure} - add them manually.</p>` : ''}
             </div>
           </div>
