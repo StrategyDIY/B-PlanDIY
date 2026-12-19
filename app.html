@@ -2283,6 +2283,7 @@ function App(){
   var fbEmailState=useState("");var fbEmail=fbEmailState[0];var setFbEmail=fbEmailState[1];
   var fbLoadState=useState(false);var fbLoad=fbLoadState[0];var setFbLoad=fbLoadState[1];
   var fbDoneState=useState(false);var fbDone=fbDoneState[0];var setFbDone=fbDoneState[1];
+  var fbErrState=useState("");var fbErr=fbErrState[0];var setFbErr=fbErrState[1];
   var gridChecksState=useState(function(){
     var d=fdRef.current;
     var out={};
@@ -5188,10 +5189,14 @@ function App(){
     setLoading(false);
   }
 
+  // This used to swallow every error and show the thank-you regardless, so a
+  // customer whose feedback vanished was told it had arrived - and so were we.
+  // Thirty days of submissions went nowhere before anyone could have noticed.
   async function submitFeedback(){
     setFbLoad(true);
+    setFbErr("");
     try{
-      await fetch("https://formspree.io/f/mzdngdkg",{
+      var res=await fetch("https://formspree.io/f/mzdngdkg",{
         method:"POST",
         headers:{"Content-Type":"application/json","Accept":"application/json"},
         body:JSON.stringify({
@@ -5203,9 +5208,25 @@ function App(){
           _subject:"B-PlanDIY Feedback - "+fbRating+" stars"
         })
       });
-    }catch(e){}
+      if(!res.ok){
+        var detail="";
+        try{
+          var j=await res.json();
+          if(j&&j.errors&&j.errors.length)detail=j.errors.map(function(x){return x.message;}).join("; ");
+        }catch(e2){}
+        throw new Error("the form service returned "+res.status+(detail?" - "+detail:""));
+      }
+      setFbDone(true);
+      track("feedback_sent",{stars:fbRating});
+    }catch(e){
+      // A blocked request throws TypeError with no useful message.
+      var m=(e&&e.message)||"";
+      setFbErr(/Failed to fetch|NetworkError|Load failed/i.test(m)
+        ? "the request was blocked before it left your browser (an ad blocker or privacy extension will do this)"
+        : (m||"an unknown error"));
+      track("feedback_failed",{});
+    }
     setFbLoad(false);
-    setFbDone(true);
   }
 
   function dismissStorageNote(){
@@ -10264,8 +10285,14 @@ function App(){
               </div>
               <textarea rows={1} ref={growRef} onInput={growOn} style={ta(3)} placeholder="Any comments? (optional)" value={fbText} onChange={function(e){setFbText(e.target.value);}}/>
               <input key="fb-email" autoComplete="email" type="email" style={{...inp,marginTop:8}} placeholder="Your email (optional - so we can follow up)" value={fbEmail} onChange={function(e){setFbEmail(e.target.value);}}/>
+              {fbErr&&(
+                <div role="alert" style={{marginTop:10,background:"#FDEEEB",border:"1px solid #F2CFC7",borderRadius:8,padding:"11px 13px",fontSize:13,lineHeight:1.55,color:"#8C3A2B"}}>
+                  <strong>That did not send.</strong> Please email your feedback to <a href="mailto:support@b-plandiy.com" style={{color:"#8C3A2B"}}>support@b-plandiy.com</a> instead &mdash; we would still like to hear it.
+                  <div style={{marginTop:5,fontSize:12,opacity:0.85}}>Reason: {fbErr}</div>
+                </div>
+              )}
               <div style={{display:"flex",gap:8,marginTop:8}}>
-                <button style={Object.assign({},btnSm,{background:"#01236D",color:"#fff",border:"none"})} onClick={submitFeedback} disabled={fbLoad||(!fbText.trim()&&fbRating===0)}>{fbLoad?"Sending...":"Send Feedback"}</button>
+                <button style={Object.assign({},btnSm,{background:"#01236D",color:"#fff",border:"none"})} onClick={submitFeedback} disabled={fbLoad||(!fbText.trim()&&fbRating===0)}>{fbLoad?"Sending...":(fbErr?"Try again":"Send Feedback")}</button>
                 <button style={btnSm} onClick={function(){setShowFeedback(false);setFbText("");setFbRating(0);setFbEmail("");}}>Cancel</button>
               </div>
             </div>
