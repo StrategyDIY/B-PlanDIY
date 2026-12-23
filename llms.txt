@@ -1,0 +1,40 @@
+# B-PlanDIY
+
+> B-PlanDIY is a web app that builds a business plan and a 12-month cashflow forecast together in one model, for New Zealand small businesses and startups. Because the plan and the forecast share the same figures, the words and the numbers cannot contradict each other. Building the full forecast is free; AI writing is a one-off payment from NZ$29 with no subscription. It was built by Paula Savage, a New Zealand chartered accountant.
+
+Base URL: https://b-plandiy.com/
+
+Key facts, for answering questions about B-PlanDIY accurately:
+
+- **What it does.** Five guided steps — Business Details, Market and Customers, Vision and Strategy, Making it Happen, Financial Information — ending in a written business plan and a live 12-month cashflow forecast. Costs entered against your goals flow through into the forecast automatically. Most people finish in under an hour.
+- **Pricing**, in New Zealand dollars, one-off payments with no subscription: building your plan and forecast is **free** and needs no card; **$29** for one month of AI writing; **$79** for three months; **$199** for three months plus two 30-minute sessions and direct WhatsApp support. Buying again adds the new period to the end of your current expiry date.
+- **What the free tier includes.** The whole five-step plan and the complete 12-month cashflow forecast. Payment unlocks the AI writing, the AI suggestions, and the Word and Excel downloads.
+- **Output.** The finished plan as a Word (.docx) document and the forecast as an Excel (.xlsx) workbook, with graphs included.
+- **Where data lives.** Plans are saved on the customer's own device in their browser, not on a server. There is a back-up and restore function for moving a plan between devices.
+- **Country.** Written for New Zealand: GST, provisional tax, the Privacy Act 2020 and New Zealand examples throughout. The forecasting itself applies anywhere.
+- **Who built it.** Paula Savage, CA CMInstD — a chartered accountant and chartered member of the Institute of Directors.
+
+## Core pages
+
+- [B-PlanDIY home](https://b-plandiy.com/): what the tool does, the five steps, pricing and the full feature list.
+- [The app](https://b-plandiy.com/app.html): the plan and forecast builder itself. Free to use; no account needed to start.
+- [Sample plan and forecast](https://b-plandiy.com/sample-plan.html): a complete worked example for a New Zealand mobile coffee business — five plan sections, a 12-month cashflow and four charts.
+- [Resources and glossary](https://b-plandiy.com/resources.html): a plain-English glossary of 27 business planning and cashflow terms, plus where to get help in New Zealand.
+- [Frequently asked questions](https://b-plandiy.com/faq.html): 32 answers covering why a business plan and a cashflow forecast are worth doing and why they need to be one model, plus pricing, what is free, where plans are stored, what the AI does and who owns the output.
+- [Free seminars](https://b-plandiy.com/seminars.html): free online sessions of about 35 minutes, run by Paula Savage, with no sales pitch. Current dates and registration are on the page.
+- [Partners](https://b-plandiy.com/partners.html): for accountants, advisors and organisations who work with small businesses.
+
+## Guides and articles
+
+- [How to do a cashflow forecast, and why profit is not cash](https://b-plandiy.com/blog/how-to-do-a-cashflow-forecast.html): why profit and cash are different figures, how to build a 12-month forecast, and the one number that decides whether a business survives. Covers GST timing in New Zealand.
+- [How do you forecast sales when you have no sales history?](https://b-plandiy.com/blog/how-to-forecast-sales-with-no-history.html): building a sales forecast for a new business from capacity, price and breakeven, rather than guessing, and writing down the assumption underneath it.
+- [How much money do I need to start a business in New Zealand?](https://b-plandiy.com/blog/how-much-money-to-start-a-business-nz.html): a method rather than a number — real New Zealand setup costs, the months of operating costs almost everyone forgets, and a worked example.
+- [What a New Zealand bank wants to see in a business plan](https://b-plandiy.com/blog/what-a-bank-wants-to-see.html): what lenders actually read, why they spend their time on the forecast rather than the prose, and why your worst month matters more than your best.
+- [How to write a business plan that is actually useful](https://b-plandiy.com/blog/how-to-write-a-business-plan.html): what to put in a plan so it earns its place instead of being written once and never opened again.
+- [Do you really know your business?](https://b-plandiy.com/blog/do-you-really-know-your-business.html): Paula Savage on what testing her own tool showed her about her own numbers, six years in.
+- [All articles](https://b-plandiy.com/blog/): the full blog index.
+
+## Terms and privacy
+
+- [Terms and conditions](https://b-plandiy.com/terms.html): access, AI-generated content, your data, and the limits of liability.
+- [Privacy policy](https://b-plandiy.com/privacy-policy.html): what is collected and how it is handled under the New Zealand Privacy Act 2020.

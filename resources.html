@@ -375,6 +375,262 @@ footer a{color:var(--navy);text-decoration:underline;}
 .gloss .g-rest{display:block;margin-top:9px;color:var(--grey);}
 .gloss dd:last-child{border-bottom:none;}
 </style>
+<!-- bpd-schema -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://b-plandiy.com/#organization",
+      "name": "B-PlanDIY",
+      "url": "https://b-plandiy.com/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://b-plandiy.com/img/bplandiy-logo.jpg"
+      },
+      "image": "https://b-plandiy.com/og-image.png",
+      "areaServed": {
+        "@type": "Country",
+        "name": "New Zealand"
+      },
+      "founder": {
+        "@id": "https://b-plandiy.com/#paula"
+      }
+    },
+    {
+      "@type": "DefinedTermSet",
+      "@id": "https://b-plandiy.com/resources.html#glossary",
+      "name": "Business planning and cashflow glossary",
+      "description": "A plain-English glossary of business planning and cashflow terms for New Zealand small businesses.",
+      "url": "https://b-plandiy.com/resources.html",
+      "inLanguage": "en-NZ",
+      "publisher": {
+        "@id": "https://b-plandiy.com/#organization"
+      },
+      "hasDefinedTerm": [
+        {
+          "@type": "DefinedTerm",
+          "name": "Assets",
+          "description": "Things the business owns and keeps using rather than selling - vehicles, equipment, computers, a fit-out.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Breakeven",
+          "description": "The point where revenue exactly covers costs.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Cashflow",
+          "description": "The money actually moving in and out of your bank account, and when.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Cashflow forecast",
+          "description": "A month-by-month projection of money in and out, showing your bank balance at the end of each month.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Contribution per unit",
+          "description": "Sale price less the cost of making that one sale.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Cost of sales",
+          "description": "What it costs you to deliver what you sold - materials, stock, subcontractors.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Creditors",
+          "description": "Suppliers you owe money to.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Debtors",
+          "description": "Customers who have had the goods or the service but have not paid you yet.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Depreciation",
+          "description": "Spreading the cost of an asset across the years you use it, instead of counting all of it in the month you bought it.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Drawings",
+          "description": "Money the owner takes out of the business.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Fixed and variable costs",
+          "description": "Fixed costs stay the same whatever you sell; variable costs move with your sales volume.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Gain or loss on sale",
+          "description": "Sell an asset for more than its written down value and the difference is a gain; sell it for less and it is a loss.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Gross profit",
+          "description": "Revenue less cost of sales.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Gross profit margin",
+          "description": "Gross profit as a percentage of revenue.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "GST",
+          "description": "Goods and Services Tax, called VAT in the UK and elsewhere.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Income tax set aside",
+          "description": "Tax is charged on the profit you make but paid some time afterwards.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Loan principal and interest",
+          "description": "A loan repayment is two different things in one payment.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Net profit",
+          "description": "What remains after every cost.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Operating expenses",
+          "description": "The costs you carry whether or not you sell anything - rent, insurance, software, salaries.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Position statement",
+          "description": "One sentence describing who you serve, what they need, and what you offer them.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Revenue",
+          "description": "The money your sales bring in, before any costs are taken off.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Seasonality",
+          "description": "The pattern of your sales rising and falling through the year.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Stock on hand",
+          "description": "The value of the goods sitting on your shelves at the end of each month, waiting to be sold.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "SWOT",
+          "description": "Strengths, Weaknesses, Opportunities and Threats.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Tax loss carried forward",
+          "description": "In most countries a loss made in one year can be carried forward and set against profit in a later year, reducing the tax due then.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Working capital",
+          "description": "The cash you need to keep operating day to day, bridging the gap between paying suppliers and being paid by customers.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Written down value",
+          "description": "What an asset is worth in your books once the depreciation to date has been taken off.",
+          "inDefinedTermSet": {
+            "@id": "https://b-plandiy.com/resources.html#glossary"
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<!-- /bpd-schema -->
 </head>
 <body>
 <nav>
@@ -389,6 +645,7 @@ footer a{color:var(--navy);text-decoration:underline;}
     <a href="./seminars.html">Seminars</a>
     <a href="./partners.html">Partners</a>
     <a href="./resources.html">Resources</a>
+    <a href="./faq.html">FAQ</a>
     <a href="./blog/index.html">Blog &amp; Stories</a>
   </div>
   <details class="nav-menu">
@@ -400,6 +657,7 @@ footer a{color:var(--navy);text-decoration:underline;}
     <a href="./seminars.html">Seminars</a>
     <a href="./partners.html">Partners</a>
     <a href="./resources.html">Resources</a>
+    <a href="./faq.html">FAQ</a>
     <a href="./blog/index.html">Blog &amp; Stories</a>
   
       <a class="nav-menu-verify" href="/verify.html">Already paid? Verify your email</a>

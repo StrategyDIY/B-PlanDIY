@@ -399,6 +399,109 @@ footer a{color:var(--navy);text-decoration:underline;}
   .nav-cta{padding:9px 15px;font-size:13.5px;white-space:nowrap;}
 }
 </style>
+<!-- bpd-schema -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://b-plandiy.com/#organization",
+      "name": "B-PlanDIY",
+      "url": "https://b-plandiy.com/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://b-plandiy.com/img/bplandiy-logo.jpg"
+      },
+      "image": "https://b-plandiy.com/og-image.png",
+      "areaServed": {
+        "@type": "Country",
+        "name": "New Zealand"
+      },
+      "founder": {
+        "@id": "https://b-plandiy.com/#paula"
+      }
+    },
+    {
+      "@type": "Person",
+      "@id": "https://b-plandiy.com/#paula",
+      "name": "Paula Savage",
+      "honorificSuffix": "CA CMInstD",
+      "jobTitle": "Founder",
+      "worksFor": {
+        "@id": "https://b-plandiy.com/#organization"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://b-plandiy.com/#website",
+      "name": "B-PlanDIY",
+      "url": "https://b-plandiy.com/",
+      "inLanguage": "en-NZ",
+      "publisher": {
+        "@id": "https://b-plandiy.com/#organization"
+      }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://b-plandiy.com/#app",
+      "name": "B-PlanDIY",
+      "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "Business plan and cashflow forecasting",
+      "operatingSystem": "Web browser",
+      "url": "https://b-plandiy.com/",
+      "image": "https://b-plandiy.com/og-image.png",
+      "inLanguage": "en-NZ",
+      "description": "Build an integrated business plan and 12-month cashflow forecast in under an hour. AI will help you write it - from $29, one payment, no subscription.",
+      "publisher": {
+        "@id": "https://b-plandiy.com/#organization"
+      },
+      "author": {
+        "@id": "https://b-plandiy.com/#paula"
+      },
+      "offers": [
+        {
+          "@type": "Offer",
+          "name": "Build your plan and forecast",
+          "price": "0",
+          "priceCurrency": "NZD",
+          "description": "Build the full 12-month cashflow forecast free. No card needed.",
+          "availability": "https://schema.org/InStock",
+          "url": "https://b-plandiy.com/#pricing"
+        },
+        {
+          "@type": "Offer",
+          "name": "AI Writing — 1 Month",
+          "price": "29",
+          "priceCurrency": "NZD",
+          "description": "One month of unlimited AI writing, plus Word and Excel downloads.",
+          "availability": "https://schema.org/InStock",
+          "url": "https://b-plandiy.com/#pricing"
+        },
+        {
+          "@type": "Offer",
+          "name": "AI Writing — 3 Months",
+          "price": "79",
+          "priceCurrency": "NZD",
+          "description": "Three months of unlimited AI writing, plus Word and Excel downloads.",
+          "availability": "https://schema.org/InStock",
+          "url": "https://b-plandiy.com/#pricing"
+        },
+        {
+          "@type": "Offer",
+          "name": "AI Writing + Support — 3 Months",
+          "price": "199",
+          "priceCurrency": "NZD",
+          "description": "Three months of AI writing, two 30-minute sessions and WhatsApp support.",
+          "availability": "https://schema.org/InStock",
+          "url": "https://b-plandiy.com/#pricing"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<!-- /bpd-schema -->
 </head>
 <body>
 
@@ -414,6 +517,7 @@ footer a{color:var(--navy);text-decoration:underline;}
     <a href="/seminars">Seminars</a>
     <a href="/partners">Partners</a>
     <a href="/resources">Resources</a>
+    <a href="/faq">FAQ</a>
     <a href="/blog/">Blog &amp; Stories</a>
   </div>
   <details class="nav-menu">
@@ -425,6 +529,7 @@ footer a{color:var(--navy);text-decoration:underline;}
     <a href="/seminars">Seminars</a>
     <a href="/partners">Partners</a>
     <a href="/resources">Resources</a>
+    <a href="/faq">FAQ</a>
     <a href="/blog/">Blog &amp; Stories</a>
   
       <a class="nav-menu-verify" href="/verify.html">Already paid? Verify your email</a>

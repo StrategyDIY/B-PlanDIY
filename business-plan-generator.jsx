@@ -632,7 +632,6 @@ function calcCashflow(f){
   const stockMonths=parseFloat(f.stockMonths||0)||0;
   const openStock=needOneOff(f.openStock);
   let stockBal=0;        // set from openStock once it has been parsed
-  let capStockHeld=0;    // stock bought out of the funding, to date
   // Income tax. A rate of zero means it has not been set, and nothing is
   // calculated - better than quietly using a figure the owner never chose.
   // Losses carry forward, so a business that loses before it earns is taxed
@@ -703,15 +702,14 @@ function calcCashflow(f){
     // for both, which is why purch adds them together.
     const capStockBuy=Math.round(capStockArr[i]||0);
     stockBal=stockBal+capStockBuy;
-    capStockHeld=capStockHeld+capStockBuy;
-    // Stock bought out of the funding was bought in order to be held, so it
-    // sets the level the business carries. The cover months lift that further
-    // once sales grow past it, but they never run it back down: answering
-    // "about a month of stock" on one screen should not quietly undo "$3,000
-    // of the funding goes on stock" on another. Stock already on hand before
-    // the forecast starts is different - that surplus still runs down, which
-    // is what happens when a business is working through what it already has.
-    const target=Math.max(Math.round(stockMonths*cogs),capStockHeld);
+    // Stock bought out of the funding is a purchase like any other. It lands
+    // on the shelf, then sells through, and the cover months decide what gets
+    // replaced - exactly as opening stock behaves. It used to set a floor the
+    // balance could never fall below, so a business that funded $23,500 of
+    // stock and asked for no cover carried $23,500 for twelve months while
+    // selling $25,000 a month out of it. The forecast is the holding policy,
+    // and the funding only decides what is on hand at the start of it.
+    const target=Math.round(stockMonths*cogs);
     const topUp=Math.max(0,target-stockBal+cogs);
     const purch=topUp+capStockBuy;
     stockBal=Math.max(0,stockBal-cogs+topUp);
@@ -727,30 +725,50 @@ function calcCashflow(f){
     // Equipment bought out of the funding is an asset transaction like any
     // other, so it rides in that row: the cash goes out, and the asset base
     // it leaves behind starts depreciating the same month.
-    const assetWanted=Math.round((txArr["txAsset"]||[])[i]||0)-Math.round(capAssetsArr[i]||0);
-    // Nothing can be sold that is not owned. A sale for more than the written
-    // down value is fine - that is a gain, and the cash is real - but with
-    // nothing on the books at all there is nothing to sell.
-    const assetOverSell=(assetWanted>0&&assetBase<=0)?assetWanted:0;
-    const assetFlow=assetWanted-assetOverSell;
+    // A sale and a purchase in the same month are two separate events. The
+    // cash can be netted - one figure in and one out of the same bank account
+    // - but the books cannot: the asset sold has to come off at its own
+    // written down value, worked out against what that sale actually fetched.
+    // Netting first made a $16,311 sale with $5,500 of funded equipment look
+    // like a $10,811 sale, so only two thirds of the asset left the books, the
+    // gain was wrong, and the equipment never arrived on the balance sheet.
+    const assetTx=Math.round((txArr["txAsset"]||[])[i]||0);
+    const assetSale=Math.max(0,assetTx);
+    const assetBuy=Math.max(0,-assetTx)+Math.round(capAssetsArr[i]||0);
+    // Equipment bought - entered directly or bought out of the funding - lands
+    // on the books first, so a sale in the same month can go against it. A
+    // business that buys a van in April and sells the old one in April is
+    // doing something perfectly ordinary.
+    const assetBaseOpen=assetBase;
+    if(assetBuy>0)assetBase=assetBase+assetBuy;
+    // Nothing can be sold that is not owned, and now that this month's
+    // purchases are on the books, "owned" includes them. Only a sale with
+    // nothing behind it at all is left out of the forecast.
+    const assetAvail=assetBase;
+    const assetOverSell=(assetSale>0&&assetAvail<=0)?assetSale:0;
+    const assetSold=assetSale-assetOverSell;
+    // A sale that only stands up because of equipment bought this month is
+    // worth saying out loud: the figures entered for it describe an asset the
+    // business owned before the forecast began, so one or the other is likely
+    // to be wrong. It goes through either way - this only raises a flag.
+    const assetSoldOnNew=(assetSold>0&&assetBaseOpen<=0&&assetBuy>0)?assetSold:0;
+    const assetFlow=assetSold-assetBuy;
     // A sale takes the asset off the books at what it was worth there, not at
     // what it fetched. Several sales in a year share the figures entered, in
     // proportion to what each one brought in.
     let gainOnSale=0, depnReversal=0;
-    if(assetFlow>0&&saleProceedsAll>0){
-      const share=assetFlow/saleProceedsAll;
+    if(assetSold>0&&saleProceedsAll>0){
+      const share=assetSold/saleProceedsAll;
       const allocHere=Math.min(assetBase,Math.round(saleAlloc*share));
       const costHere=Math.round(saleCost*share);
       // Proceeds up to cost recover the depreciation already charged, and
       // that is profit. Anything above cost is capital, so it stays in the
       // cash rows and never reaches the profit statement.
-      gainOnSale=Math.round(Math.min(assetFlow,costHere)-allocHere);
+      gainOnSale=Math.round(Math.min(assetSold,costHere)-allocHere);
       // What this forecast has already charged on it comes back in the month
       // of the sale, and nothing more is charged on it after that.
       if(depnAuto)depnReversal=Math.round(i*allocHere*depnRate/100/12);
       assetBase=Math.max(0,assetBase-allocHere);
-    } else if(assetFlow<0){
-      assetBase=Math.max(0,assetBase-assetFlow);
     }
     const autoDepn=depnAuto?Math.round(Math.max(0,assetBase*depnRate/100/12)-depnReversal):null;
 
@@ -963,6 +981,20 @@ function calcCashflow(f){
       // was typed as a sale with nothing on the books to sell.
       loanOverRepay:Math.round(loanOverRepay),
       assetOverSell:Math.round(assetOverSell),
+      // What the sale actually fetched, before any purchase in the same month
+      // is netted against it for cash. The gain is worked out on this, not on
+      // the net figure that reaches the bank.
+      assetSold:Math.round(assetSold),
+      // What there was to sell this month: what the business already held,
+      // plus anything bought this month. That is the figure the decision to
+      // leave a sale out is made on, so it is the one to check it against.
+      assetAvail:Math.round(assetAvail),
+      // A sale that only stands up because of equipment bought this month.
+      assetSoldOnNew:Math.round(assetSoldOnNew),
+      // What was bought this month, funded equipment included. Paired with
+      // assetSold so anything describing the year can say what was bought and
+      // what was sold without unpicking the netted cash row.
+      assetBought:Math.round(assetBuy),
       assetBase:Math.round(assetBase),
       debtorsBal:debtorsBal, creditorsBal:creditorsBal, stockBal:stockBal,
       incomeTax:incomeTax, profitAfterTax:profitAfterTax,
@@ -4541,8 +4573,11 @@ export default function App(){
       var tDepn=0, assetOut=0, assetIn=0;
       mRows.forEach(function(r){
         tDepn+=r.depreciation||0;
-        var a=(r.txDetail&&r.txDetail.txAsset)||0;
-        if(a<0)assetOut+=-a; else assetIn+=a;
+        // What was bought and what was sold, not the netted cash row. A month
+        // that does both nets to one figure, and these two lines are given to
+        // the AI as fact, so they have to be the real amounts.
+        assetOut+=Math.round(r.assetBought||0);
+        assetIn+=Math.round(r.assetSold||0);
       });
       if(openGear||closeGear||assetOut||assetIn){
         // Stated as the cashflow now states it: the forecast carries a written
@@ -9390,7 +9425,14 @@ export default function App(){
                   var fundSt=Math.round((oneOffSeries(fdRef.current.capOnStock)||[])[0]||0);
                   var startStock=Math.round(openSt+fundSt);
                   var m1Cogs=Math.round((((liveRows||[])[0])||{}).cogs||0);
-                  var cur=svc?"0":String(fdRef.current.stockMonths||"0");
+                  var fundTot=Math.round(seriesTotal(oneOffSeries(fdRef.current.capOnStock))||0);
+                  // Funding stock without saying how much cover to hold used to
+                  // read as "None" when nothing had been chosen at all. The two
+                  // are different answers and the forecast turns on which one
+                  // they meant, so it is asked rather than assumed.
+                  var stored=String(fdRef.current.stockMonths||"");
+                  var mustChoose=(!svc&&fundTot>0&&stored==="");
+                  var cur=svc?"0":(mustChoose?"":(stored||"0"));
                   var opts=[["0","None \u2014 I buy what I sell"],
                             ["0.5","About two weeks of sales"],
                             ["1","About a month of sales"],
@@ -9403,6 +9445,7 @@ export default function App(){
                   if(cur&&!opts.some(function(o){return o[0]===cur;})){
                     opts.push([cur,"Enough to hold the stock you start with"]);
                   }
+                  if(mustChoose)opts.unshift(["","\u2014 please choose \u2014"]);
                   function phrase(n){
                     if(!(n>0))return "none";
                     if(n<1)return "about "+Math.max(1,Math.round(n*4.33))+" weeks of sales";
@@ -9411,11 +9454,10 @@ export default function App(){
                   }
                   var curN=parseFloat(cur)||0;
                   // What the forecast will actually carry, worked out the same
-                  // way the forecast works it out: stock bought out of the
-                  // funding sets a floor the cover months can lift but cannot
-                  // run down.
-                  var fundTot=Math.round(seriesTotal(oneOffSeries(fdRef.current.capOnStock))||0);
-                  var held=Math.max(Math.round(curN*m1Cogs),fundTot);
+                  // way the forecast works it out: the cover decides the level,
+                  // and stock bought out of the funding only decides what is on
+                  // hand to begin with.
+                  var held=Math.round(curN*m1Cogs);
                   // Shown whenever the business starts with stock, so the
                   // owner always sees what they are holding and what the cover
                   // they picked does to it. When the two already agree it
@@ -9429,7 +9471,14 @@ export default function App(){
                   onChange={function(e){fdRef.current.stockMonths=e.target.value;saveToStorage();refreshLive();}}>
                   {opts.map(function(o){return <option key={o[0]} value={o[0]}>{o[1]}</option>;})}
                 </select>
-                {ask&&(
+                {mustChoose&&(
+                  <div role="alert" style={{marginTop:9,background:"#FBF6EA",border:"1px solid #E8D6AC",
+                    borderRadius:10,padding:"11px 13px",fontSize:13,color:"#7A5E18",lineHeight:1.55}}>
+                    You are putting <strong>{fmt(fundTot)}</strong> of the funding into stock, so please choose
+                    how much cover to hold. Pick <strong>None</strong> if you buy only what you have already
+                    sold &mdash; the stock you start with then sells through and is not replaced.
+                  </div>)}
+                {ask&&!mustChoose&&(
                   <div style={{marginTop:9,background:"#FCFCFA",border:"1px solid #E3E8F0",
                     borderRadius:10,padding:"11px 13px",fontSize:13,color:"#29384A",lineHeight:1.55}}>
                     You start with <strong>{fmt(startStock)}</strong> of stock &mdash; {phrase(startStock/m1Cogs)}.
@@ -9557,8 +9606,13 @@ export default function App(){
                   // Asked only when something is being sold, because the two
                   // figures decide how the proceeds split between profit and
                   // capital, and how much depreciation comes back.
+                  // What the sales fetched, not the netted cash row. Reading
+                  // the cash row skipped any month whose purchases outweighed
+                  // the sale, so a plan selling 3,000 a month while buying
+                  // 52,000 of equipment in month 1 read as 33,000, not 36,000,
+                  // and the capital portion below came out short by the same.
                   var sold=(liveRows||[]).reduce(function(a,r){
-                    var v=(r.txDetail&&r.txDetail.txAsset)||0; return a+(v>0?v:0);},0);
+                    return a+Math.max(0,r.assetSold||0);},0);
                   if(!sold)return null;
                   var alloc=needOneOff(fdRef.current.saleAlloc);
                   var accum=needOneOff(fdRef.current.saleAccum);
@@ -9603,6 +9657,25 @@ export default function App(){
                       </div>
                     )}
                   </div>);
+                })()}
+                {c.id==="txAsset"&&(function(){
+                  // The sale stands, because equipment was bought the same
+                  // month for it to go against. Say so: the written down value
+                  // entered for it describes something owned before the
+                  // forecast began, so the two do not usually belong together.
+                  var onNew=(liveRows||[]).reduce(function(a,r){return a+(r.assetSoldOnNew||0);},0);
+                  if(!onNew)return null;
+                  var firstNew=(liveRows||[]).filter(function(r){return (r.assetSoldOnNew||0)>0;})[0];
+                  return (
+                    <div style={{background:"#FBF4E6",border:"1px solid #E8D6AC",borderRadius:6,
+                      padding:"7px 10px",marginBottom:6,fontSize:12.5,color:"#7A5E18",lineHeight:1.5}}>
+                      The business owned nothing at the start of {firstNew?firstNew.month:"that month"}, so this
+                      sale of {fmt(onNew)} is going through against equipment bought in the same month. That is
+                      fine if you are replacing something and selling what it replaced. If you meant to sell
+                      something the business already owned, enter it under
+                      <strong> Where you are today</strong> so the forecast depreciates it from the start.
+                    </div>
+                  );
                 })()}
                 {c.id==="txAsset"&&(function(){
                   var over=(liveRows||[]).reduce(function(a,r){return a+(r.assetOverSell||0);},0);
