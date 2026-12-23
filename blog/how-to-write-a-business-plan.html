@@ -319,6 +319,67 @@ footer a{color:var(--navy);text-decoration:underline;}
 .back-link{display:inline-block;font-size:14px;color:var(--grey);text-decoration:none;margin-bottom:8px;}
 .back-link:hover{color:var(--navy);}
 </style>
+<!-- bpd-schema -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://b-plandiy.com/#organization",
+      "name": "B-PlanDIY",
+      "url": "https://b-plandiy.com/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://b-plandiy.com/img/bplandiy-logo.jpg"
+      },
+      "image": "https://b-plandiy.com/og-image.png",
+      "areaServed": {
+        "@type": "Country",
+        "name": "New Zealand"
+      },
+      "founder": {
+        "@id": "https://b-plandiy.com/#paula"
+      }
+    },
+    {
+      "@type": "Person",
+      "@id": "https://b-plandiy.com/#paula",
+      "name": "Paula Savage",
+      "honorificSuffix": "CA CMInstD",
+      "jobTitle": "Founder",
+      "worksFor": {
+        "@id": "https://b-plandiy.com/#organization"
+      }
+    },
+    {
+      "@type": "BlogPosting",
+      "@id": "https://b-plandiy.com/blog/how-to-write-a-business-plan.html#post",
+      "headline": "How to write a business plan that is actually useful",
+      "description": "Most business plans are written once and never opened again. What to put in one so it earns its place.",
+      "datePublished": "2026-08-08",
+      "dateModified": "2026-08-08",
+      "author": {
+        "@id": "https://b-plandiy.com/#paula"
+      },
+      "publisher": {
+        "@id": "https://b-plandiy.com/#organization"
+      },
+      "image": "https://b-plandiy.com/og-image.png",
+      "inLanguage": "en-NZ",
+      "url": "https://b-plandiy.com/blog/how-to-write-a-business-plan.html",
+      "isPartOf": {
+        "@id": "https://b-plandiy.com/blog/#blog"
+      },
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://b-plandiy.com/blog/how-to-write-a-business-plan.html"
+      }
+    }
+  ]
+}
+</script>
+<!-- /bpd-schema -->
 </head>
 <body>
 <nav>
@@ -333,6 +394,7 @@ footer a{color:var(--navy);text-decoration:underline;}
     <a href="../seminars.html">Seminars</a>
     <a href="../partners.html">Partners</a>
     <a href="../resources.html">Resources</a>
+    <a href="../faq.html">FAQ</a>
     <a href="../blog/index.html">Blog &amp; Stories</a>
   </div>
   <details class="nav-menu">
@@ -344,6 +406,7 @@ footer a{color:var(--navy);text-decoration:underline;}
     <a href="../seminars.html">Seminars</a>
     <a href="../partners.html">Partners</a>
     <a href="../resources.html">Resources</a>
+    <a href="../faq.html">FAQ</a>
     <a href="../blog/index.html">Blog &amp; Stories</a>
   
       <a class="nav-menu-verify" href="/verify.html">Already paid? Verify your email</a>
@@ -358,7 +421,7 @@ footer a{color:var(--navy);text-decoration:underline;}
 <section class="hero">
   <div class="hero-block" style="max-width:960px;">
     <a class="back-link" href="./index.html" style="color:var(--grey);">&larr; All articles</a>
-    <div class="hero-headline">How to write a business plan that is actually useful</div>
+    <h1 class="hero-headline">How to write a business plan that is actually useful</h1>
     <p style="margin-top:14px;font-size:14px;color:var(--grey);">8 August 2026</p>
   </div>
 </section>
