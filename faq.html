@@ -321,6 +321,17 @@ footer a{color:var(--navy);text-decoration:underline;}
 .faq-item h3{font-size:16.5px;font-weight:650;color:var(--navy);margin:0 0 8px;line-height:1.4;}
 .faq-item p{font-size:15px;color:var(--slate);margin:0 0 10px;line-height:1.65;}
 .faq-item p:last-child{margin-bottom:0;}
+.faq-item details{font-size:15px;color:var(--slate);line-height:1.65;}
+.faq-item summary{cursor:pointer;list-style:none;padding-right:26px;position:relative;
+  transition:color .12s;}
+.faq-item summary::-webkit-details-marker{display:none;}
+.faq-item summary:hover{color:var(--navy);}
+.faq-item summary::after{content:"";position:absolute;right:6px;top:0.5em;width:7px;height:7px;
+  border-right:2px solid var(--steel);border-bottom:2px solid var(--steel);
+  transform:rotate(45deg);transition:transform .15s;}
+.faq-item details[open] summary::after{transform:rotate(-135deg);top:0.7em;}
+.faq-item summary:focus-visible{outline:2px solid var(--azure);outline-offset:3px;border-radius:3px;}
+.faq-item .faq-rest{display:block;margin-top:10px;color:var(--grey);}
 .faq-item a{color:var(--azure);text-decoration:underline;text-underline-offset:2px;}
 .faq-end{background:var(--ice);border-radius:10px;padding:22px 24px;margin-top:8px;}
 .faq-end p{font-size:15px;color:var(--slate);margin:0;line-height:1.65;}
@@ -387,15 +398,15 @@ footer a{color:var(--navy);text-decoration:underline;}
           "name": "Why does it matter that the plan and the forecast are built together?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "This is the difference that matters most, and it is the reason B-PlanDIY works the way it does. A plan and a spreadsheet written separately will contradict each other, and a lender will spot it before you do. Here they are one model: the costs attached to your goals flow straight into the forecast, and your sales assumptions become the revenue line. Change one and the other moves with it. You are not keeping two documents in step by hand, because there are not two documents."
+            "text": "This is the difference that matters most, and it is the reason B-PlanDIY works the way it does. A plan and a spreadsheet written separately may contradict each other. Here they are one model: the costs attached to your goals flow straight into the forecast, and your sales assumptions become the revenue line. Change one and the other moves with it. You are not keeping two documents in step by hand, because there are not two documents."
           }
         },
         {
           "@type": "Question",
-          "name": "What actually goes wrong when they are kept separate?",
+          "name": "What can go wrong when they are kept separate?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "The same handful of things, every time. You write in the plan that you will take someone on in March, and the forecast never gets the wages. You drop your price in the spreadsheet, and the plan still argues the case for the old one. You add a van, and the depreciation and the insurance never appear. Nobody does this on purpose — it happens because the two were written at different times, and whoever reads them is the one who notices."
+            "text": "Small gaps, usually. A hire goes into the plan for March, but the wages never reach the forecast. A price changes in the spreadsheet while the plan still argues the case for the old one. A van arrives without its depreciation or its insurance. None of that is carelessness — the two are simply updated at different moments, and the gaps only show when someone reads them side by side."
           }
         },
         {
@@ -467,7 +478,7 @@ footer a{color:var(--navy);text-decoration:underline;}
           "name": "What is included in the $199 guided option?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Everything in the three-month option, plus a 30-minute call before you start, a second 30-minute working session once you have a draft, and direct WhatsApp access for short questions during your 90 days, answered within one business day, Monday to Friday, New Zealand time. Both sessions need to be used within the 90 days. You build your own plan: Paula sits with you while you do it, rather than reviewing it, signing it off or putting her name to it. It stays yours."
+            "text": "Everything in the three-month option, plus a 30-minute call before you start, a second 30-minute working session once you have a draft, and direct WhatsApp access for short questions during your 90 days, answered within one business day, Monday to Friday, New Zealand time. Both sessions need to be used within the 90 days. You build your own plan. The sessions are there to help you do that, not to review it, sign it off or put anyone else’s name to it. It stays yours."
           }
         },
         {
@@ -531,7 +542,7 @@ footer a{color:var(--navy);text-decoration:underline;}
           "name": "What does the AI actually do?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "It suggests content as you go — your SWOT, goals, market size and competitors — and, when you ask it to, writes the full business plan from everything you have entered. The cashflow forecast is calculated from your own figures, not written by AI."
+            "text": "It suggests content as you go — your SWOT, goals, market size and competitors — and, when you ask it to, writes the full business plan from everything you have entered. It can suggest figures too: an average sale price, an average cost per unit, your running costs, how much you might need to start on. Those are starting points to accept or change, not answers. The forecast itself is then worked out by fixed arithmetic from whatever figures end up in your plan — that part is calculated, never written by AI."
           }
         },
         {
@@ -571,7 +582,7 @@ footer a{color:var(--navy);text-decoration:underline;}
           "name": "Do I need an accounting background?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No. The questions are in plain English, the forecast is built from figures you already know about your own business, and there is help beside every question."
+            "text": "No. The questions are in plain English and the forecast is built from figures you already know about your own business. The ones that genuinely need explaining — depreciation, debtors, creditors, drawings and the like — carry a plain-English note you can open beside the question, and the Help centre in the header collects all of them in one place."
           }
         },
         {
@@ -595,7 +606,7 @@ footer a{color:var(--navy);text-decoration:underline;}
           "name": "Does it handle GST and New Zealand tax?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. The forecast handles GST on either the invoice or the payments basis, lets you choose the months you file, and can calculate income tax and set it aside so the bank balance you see is money you can actually spend."
+            "text": "Yes. Set your rate, choose the invoice or the payments basis, and tick the months you file. Income tax can be worked out and set aside, so the bank balance on screen is money you can actually spend, and a loss in an early month carries forward to reduce the tax on later profits rather than being ignored."
           }
         },
         {
@@ -603,7 +614,7 @@ footer a{color:var(--navy);text-decoration:underline;}
           "name": "Can I use it outside New Zealand?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "The planning and the cashflow method apply anywhere. The tax treatment is written for New Zealand, so if you are elsewhere you would want to look carefully at the GST and income tax lines, or leave them out and handle tax separately."
+            "text": "Yes, it is built for it. Pick your currency from nine — New Zealand, Australian, US, Canadian and Singapore dollars, pounds, euros, rand and rupees — and tell it what your tax is called: GST, VAT, HST or US sales tax. That choice changes the arithmetic, not just the wording. GST, VAT and HST give credit for the tax you pay on what you buy, so prices are entered without the tax; US sales tax gives no such credit, so prices are entered as advertised and the tax is added. Set your own rate, basis and filing months and the forecast follows. The worked examples and the plain-English guidance lean on New Zealand, and your own country’s rules are still worth checking with a local accountant."
           }
         },
         {
@@ -611,7 +622,7 @@ footer a{color:var(--navy);text-decoration:underline;}
           "name": "Can I get help if I get stuck?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes, three ways. There is help beside every question in the app, there are free online seminars of about 35 minutes, and you can email support@b-plandiy.com. If you would rather not do it alone, the guided option includes two sessions with Paula and WhatsApp support."
+            "text": "Yes, four ways. The questions that need explaining have a note beside them, and the Help centre in the header gathers those explanations together. There are free online seminars of about thirty-five minutes. You can email support@b-plandiy.com. And if you would rather not do it alone, the guided option includes two one-to-one sessions and WhatsApp support."
           }
         }
       ]
@@ -671,31 +682,52 @@ footer a{color:var(--navy);text-decoration:underline;}
       <p class="faq-lead">The case for a plan, the case for a forecast, and why they belong in the same model.</p>
       <div class="faq-item">
         <h3>Why write a business plan at all?</h3>
-        <p>Honestly, not for the document. The value is in the thinking it forces on you: what you actually sell, who to, at what price, and what it costs you to deliver it. Most people find at least one thing they had never properly worked through. The businesses still trading after a few years are very often the ones that worked it out on paper first. The other reason is simpler &mdash; a bank, landlord or funder has asked for one. <a href="./blog/how-to-write-a-business-plan.html">More on what to put in one</a>.</p>
+        <details>
+          <summary>Honestly, not for the document.</summary>
+          <span class="faq-rest">The value is in the thinking it forces on you: what you actually sell, who to, at what price, and what it costs you to deliver it. Most people find at least one thing they had never properly worked through. The businesses still trading after a few years are very often the ones that worked it out on paper first. The other reason is simpler &mdash; a bank, landlord or funder has asked for one. <a href="./blog/how-to-write-a-business-plan.html">More on what to put in one</a>.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>When is a business plan not worth the time?</h3>
-        <p>If you are testing an idea this weekend and nothing is at stake, writing a plan is overkill &mdash; go and test it. It earns its place the moment real money, real time or someone else&rsquo;s money is involved: signing a lease, taking someone on, borrowing, committing to stock, leaving a job. If you are about to do something you cannot easily undo, work it out first.</p>
+        <details>
+          <summary>If you are testing an idea this weekend and nothing is at stake, writing a plan is overkill &mdash; go and test it.</summary>
+          <span class="faq-rest">It earns its place the moment real money, real time or someone else&rsquo;s money is involved: signing a lease, taking someone on, borrowing, committing to stock, leaving a job. If you are about to do something you cannot easily undo, work it out first.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>Do I really need a cashflow forecast?</h3>
-        <p>If you spend money before you collect it &mdash; and almost every business does &mdash; then yes. Profit and cash are not the same number. You can be profitable on paper and still unable to pay the GST, because the profit is sitting in stock or in money your customers have not paid you yet. A forecast shows you the month it gets tight while there is still time to do something about it, which is the entire point of doing one. <a href="./blog/how-to-do-a-cashflow-forecast.html">Why profit is not cash</a>.</p>
+        <details>
+          <summary>If you spend money before you collect it &mdash; and almost every business does &mdash; then yes.</summary>
+          <span class="faq-rest">Profit and cash are not the same number. You can be profitable on paper and still unable to pay the GST, because the profit is sitting in stock or in money your customers have not paid you yet. A forecast shows you the month it gets tight while there is still time to do something about it, which is the entire point of doing one. <a href="./blog/how-to-do-a-cashflow-forecast.html">Why profit is not cash</a>.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>Why does it matter that the plan and the forecast are built together?</h3>
-        <p>This is the difference that matters most, and it is the reason B-PlanDIY works the way it does. A plan and a spreadsheet written separately will contradict each other, and a lender will spot it before you do. Here they are one model: the costs attached to your goals flow straight into the forecast, and your sales assumptions become the revenue line. Change one and the other moves with it. You are not keeping two documents in step by hand, because there are not two documents.</p>
+        <details>
+          <summary>This is the difference that matters most, and it is the reason B-PlanDIY works the way it does.</summary>
+          <span class="faq-rest">A plan and a spreadsheet written separately may contradict each other. Here they are one model: the costs attached to your goals flow straight into the forecast, and your sales assumptions become the revenue line. Change one and the other moves with it. You are not keeping two documents in step by hand, because there are not two documents.</span>
+        </details>
       </div>
       <div class="faq-item">
-        <h3>What actually goes wrong when they are kept separate?</h3>
-        <p>The same handful of things, every time. You write in the plan that you will take someone on in March, and the forecast never gets the wages. You drop your price in the spreadsheet, and the plan still argues the case for the old one. You add a van, and the depreciation and the insurance never appear. Nobody does this on purpose &mdash; it happens because the two were written at different times, and whoever reads them is the one who notices.</p>
+        <h3>What can go wrong when they are kept separate?</h3>
+        <details>
+          <summary>Small gaps, usually. A hire goes into the plan for March, but the wages never reach the forecast.</summary>
+          <span class="faq-rest">A price changes in the spreadsheet while the plan still argues the case for the old one. A van arrives without its depreciation or its insurance. None of that is carelessness &mdash; the two are simply updated at different moments, and the gaps only show when someone reads them side by side.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>Is a business plan just something the bank asks for?</h3>
-        <p>It is the most common reason people start one, and it is a perfectly good reason. But a plan written only for the bank tends to be written once and never opened again. It is worth far more as something you go back to when a decision comes up. Worth knowing, too: lenders spend most of their time on the forecast rather than the prose. <a href="./blog/what-a-bank-wants-to-see.html">What a New Zealand bank actually looks for</a>.</p>
+        <details>
+          <summary>It is the most common reason people start one, and it is a perfectly good reason.</summary>
+          <span class="faq-rest">But a plan written only for the bank tends to be written once and never opened again. It is worth far more as something you go back to when a decision comes up. Worth knowing, too: lenders spend most of their time on the forecast rather than the prose. <a href="./blog/what-a-bank-wants-to-see.html">What a New Zealand bank actually looks for</a>.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>My business is already trading &mdash; is this still worth doing?</h3>
-        <p>Yes, though for a different reason. Your accounts tell you what already happened. A plan and a forecast tell you what is coming, which is the part you can still change. Owners who have been going a few years often get the most out of it, because they have real figures to build on instead of estimates.</p>
+        <details>
+          <summary>Yes, though for a different reason.</summary>
+          <span class="faq-rest">Your accounts tell you what already happened. A plan and a forecast tell you what is coming, which is the part you can still change. Owners who have been going a few years often get the most out of it, because they have real figures to build on instead of estimates.</span>
+        </details>
       </div>
     </div>
     <div class="faq-sec">
@@ -703,19 +735,31 @@ footer a{color:var(--navy);text-decoration:underline;}
       <p class="faq-lead">What it costs, what is free, and what happens when a period ends.</p>
       <div class="faq-item">
         <h3>What does B-PlanDIY cost?</h3>
-        <p>Building your business plan and your full 12-month cashflow forecast is free, and needs no card. If you want the AI to write the plan for you, there is a one-off payment: <strong>NZ$29</strong> for 30 days, <strong>NZ$79</strong> for 90 days, or <strong>NZ$199</strong> for 90 days together with guided support. All prices are in New Zealand dollars.</p>
+        <details>
+          <summary>Building your business plan and your full 12-month cashflow forecast is free, and needs no card.</summary>
+          <span class="faq-rest">If you want the AI to write the plan for you, there is a one-off payment: <strong>NZ$29</strong> for 30 days, <strong>NZ$79</strong> for 90 days, or <strong>NZ$199</strong> for 90 days together with guided support. All prices are in New Zealand dollars.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>Is it a subscription?</h3>
-        <p>No. Each payment buys a fixed period and nothing renews automatically. When the period ends, the AI features simply stop and you are not charged again.</p>
+        <details>
+          <summary>No. Each payment buys a fixed period and nothing renews automatically.</summary>
+          <span class="faq-rest">When the period ends, the AI features simply stop and you are not charged again.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>What do I get without paying?</h3>
-        <p>The whole five-step plan builder and the complete 12-month cashflow forecast, including the graphs and the What If scenarios. Paying unlocks the AI writing, the AI suggestions on every question, and the Word and Excel downloads.</p>
+        <details>
+          <summary>The whole five-step plan builder and the complete 12-month cashflow forecast, including the graphs and the What If scenarios.</summary>
+          <span class="faq-rest">Paying unlocks the AI writing, the AI suggestions on every question, and the Word and Excel downloads.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>What happens to my work when my access period ends?</h3>
-        <p>Everything you have entered stays on your own device exactly as it was. Only the AI features expire. You can buy another period at any time and pick up where you left off.</p>
+        <details>
+          <summary>Everything you have entered stays on your own device exactly as it was.</summary>
+          <span class="faq-rest">Only the AI features expire. You can buy another period at any time and pick up where you left off.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>If I buy again, do I lose the days I have already paid for?</h3>
@@ -723,11 +767,17 @@ footer a{color:var(--navy);text-decoration:underline;}
       </div>
       <div class="faq-item">
         <h3>Do you offer refunds?</h3>
-        <p>We do not offer refunds once access has been granted, unless required by New Zealand consumer law. Because the plan builder and the forecast are free, you can try the whole tool before deciding to pay.</p>
+        <details>
+          <summary>We do not offer refunds once access has been granted, unless required by New Zealand consumer law.</summary>
+          <span class="faq-rest">Because the plan builder and the forecast are free, you can try the whole tool before deciding to pay.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>What is included in the $199 guided option?</h3>
-        <p>Everything in the three-month option, plus a 30-minute call before you start, a second 30-minute working session once you have a draft, and direct WhatsApp access for short questions during your 90 days, answered within one business day, Monday to Friday, New Zealand time. Both sessions need to be used within the 90 days. You build your own plan: Paula sits with you while you do it, rather than reviewing it, signing it off or putting her name to it. It stays yours.</p>
+        <details>
+          <summary>Everything in the three-month option, plus a 30-minute call before you start, a second 30-minute working session once you have a draft, and direct WhatsApp access for short questions during your 90 days, answered within one business day, Monday to Friday, New Zealand time.</summary>
+          <span class="faq-rest">Both sessions need to be used within the 90 days. You build your own plan. The sessions are there to help you do that, not to review it, sign it off or put anyone else&rsquo;s name to it. It stays yours.</span>
+        </details>
       </div>
     </div>
     <div class="faq-sec">
@@ -735,31 +785,52 @@ footer a{color:var(--navy);text-decoration:underline;}
       <p class="faq-lead">Where your plan lives, and what does and does not leave your device.</p>
       <div class="faq-item">
         <h3>Where is my business plan stored?</h3>
-        <p>On your own device, in your browser&rsquo;s local storage. We keep no copy in any database of ours, and we cannot browse or retrieve it.</p>
+        <details>
+          <summary>On your own device, in your browser&rsquo;s local storage.</summary>
+          <span class="faq-rest">We keep no copy in any database of ours, and we cannot browse or retrieve it.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>Could I lose my plan?</h3>
-        <p>Yes, and this is the one thing worth taking seriously. Because we hold no copy, your information can be permanently lost if you clear your browsing data or cookies, use private or incognito browsing, use a browser set to clear site data on exit, uninstall or reset your browser, or move to a different browser, device or user profile. It is not synchronised between devices.</p>
+        <details>
+          <summary>Yes, and this is the one thing worth taking seriously.</summary>
+          <span class="faq-rest">Because we hold no copy, your information can be permanently lost if you clear your browsing data or cookies, use private or incognito browsing, use a browser set to clear site data on exit, uninstall or reset your browser, or move to a different browser, device or user profile. It is not synchronised between devices.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>How do I keep a backup, or move my plan to another device?</h3>
-        <p>The app has a <strong>Back up my plan</strong> button, which saves a backup file to your device, and a <strong>Restore my plan</strong> button to load it back in &mdash; on the same device or a different one. Keeping current backups is your responsibility, and we recommend doing it whenever you have done real work.</p>
+        <details>
+          <summary>The app has a <strong>Back up my plan</strong> button, which saves a backup file to your device, and a <strong>Restore my plan</strong> button to load it back in &mdash; on the same device or a different one.</summary>
+          <span class="faq-rest">Keeping current backups is your responsibility, and we recommend doing it whenever you have done real work.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>Does anything I type get sent off my device?</h3>
-        <p>Only when you choose to use an AI feature. Pressing <strong>Generate Business Plan</strong>, an <strong>AI Suggest</strong> button or <strong>Tidy this up</strong> sends the information needed for that request, encrypted, from your browser via our server to our AI provider (Anthropic). Everything else, including the entire cashflow forecast, works without sending anything anywhere.</p>
+        <details>
+          <summary>Only when you choose to use an AI feature.</summary>
+          <span class="faq-rest">Pressing <strong>Generate Business Plan</strong>, an <strong>AI Suggest</strong> button or <strong>Tidy this up</strong> sends the information needed for that request, encrypted, from your browser via our server to our AI provider (Anthropic). Everything else, including the entire cashflow forecast, works without sending anything anywhere.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>Is my business information used to train AI models?</h3>
-        <p>No. Anthropic processes what is sent in order to return the text you asked for, and does not use it to train their models. If you would rather nothing were sent at all, do not use those three features &mdash; the rest of the app still works.</p>
+        <details>
+          <summary>No. Anthropic processes what is sent in order to return the text you asked for, and does not use it to train their models.</summary>
+          <span class="faq-rest">If you would rather nothing were sent at all, do not use those three features &mdash; the rest of the app still works.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>What do you collect when I pay?</h3>
-        <p>Your name, email address, phone number, how you heard about us, and your payment and access expiry dates. These are held in our customer database so we can confirm your access, restore it if you change browser or device, and send you a renewal reminder. Card details are handled by our payment provider and we never see them.</p>
+        <details>
+          <summary>Your name, email address, phone number, how you heard about us, and your payment and access expiry dates.</summary>
+          <span class="faq-rest">These are held in our customer database so we can confirm your access, restore it if you change browser or device, and send you a renewal reminder. Card details are handled by our payment provider and we never see them.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>Which privacy law applies?</h3>
-        <p>The New Zealand Privacy Act 2020. The full detail is in our <a href="./privacy-policy.html">privacy policy</a>.</p>
+        <details>
+          <summary>The New Zealand Privacy Act 2020.</summary>
+          <span class="faq-rest">The full detail is in our <a href="./privacy-policy.html">privacy policy</a>.</span>
+        </details>
       </div>
     </div>
     <div class="faq-sec">
@@ -767,11 +838,17 @@ footer a{color:var(--navy);text-decoration:underline;}
       <p class="faq-lead">What the AI writes, how far to trust it, and where you stand.</p>
       <div class="faq-item">
         <h3>What does the AI actually do?</h3>
-        <p>It suggests content as you go &mdash; your SWOT, goals, market size and competitors &mdash; and, when you ask it to, writes the full business plan from everything you have entered. The cashflow forecast is calculated from your own figures, not written by AI.</p>
+        <details>
+          <summary>It suggests content as you go &mdash; your SWOT, goals, market size and competitors &mdash; and, when you ask it to, writes the full business plan from everything you have entered.</summary>
+          <span class="faq-rest">It can suggest figures too: an average sale price, an average cost per unit, your running costs, how much you might need to start on. Those are starting points to accept or change, not answers. The forecast itself is then worked out by fixed arithmetic from whatever figures end up in your plan &mdash; that part is calculated, never written by AI.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>Can I rely on what the AI writes?</h3>
-        <p>Treat it as a well-informed first draft, not a finished document. AI-generated content may not always be accurate, complete or right for your particular situation, so read it properly and edit it so it describes your business as it really is.</p>
+        <details>
+          <summary>Treat it as a well-informed first draft, not a finished document.</summary>
+          <span class="faq-rest">AI-generated content may not always be accurate, complete or right for your particular situation, so read it properly and edit it so it describes your business as it really is.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>Who owns the plan I produce?</h3>
@@ -779,7 +856,10 @@ footer a{color:var(--navy);text-decoration:underline;}
       </div>
       <div class="faq-item">
         <h3>Is this financial, accounting or legal advice?</h3>
-        <p>No. B-PlanDIY is a self-service tool and is not a substitute for professional business, financial, legal or accounting advice. The output is a starting point, and we recommend going through it with a qualified advisor before making major decisions, applying for finance or presenting to investors.</p>
+        <details>
+          <summary>No. B-PlanDIY is a self-service tool and is not a substitute for professional business, financial, legal or accounting advice.</summary>
+          <span class="faq-rest">The output is a starting point, and we recommend going through it with a qualified advisor before making major decisions, applying for finance or presenting to investors.</span>
+        </details>
       </div>
     </div>
     <div class="faq-sec">
@@ -787,11 +867,17 @@ footer a{color:var(--navy);text-decoration:underline;}
       <p class="faq-lead">Whether it suits your situation, and how New Zealand-specific it is.</p>
       <div class="faq-item">
         <h3>Who is B-PlanDIY for?</h3>
-        <p>Small business owners and startups &mdash; people thinking about starting something, owners who have never written a plan and are now being asked for one, and anyone whose bank, landlord or funder wants to see a forecast. It also suits people who have tried a template and given up on it.</p>
+        <details>
+          <summary>Small business owners and startups &mdash; people thinking about starting something, owners who have never written a plan and are now being asked for one, and anyone whose bank, landlord or funder wants to see a forecast.</summary>
+          <span class="faq-rest">It also suits people who have tried a template and given up on it.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>Do I need an accounting background?</h3>
-        <p>No. The questions are in plain English, the forecast is built from figures you already know about your own business, and there is help beside every question.</p>
+        <details>
+          <summary>No. The questions are in plain English and the forecast is built from figures you already know about your own business.</summary>
+          <span class="faq-rest">The ones that genuinely need explaining &mdash; depreciation, debtors, creditors, drawings and the like &mdash; carry a plain-English note you can open beside the question, and the Help centre in the header collects all of them in one place.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>How long does it take?</h3>
@@ -799,24 +885,36 @@ footer a{color:var(--navy);text-decoration:underline;}
       </div>
       <div class="faq-item">
         <h3>Will a bank or investor accept the plan?</h3>
-        <p>It produces what lenders generally ask to see: a written plan and a month-by-month 12-month cashflow forecast built from the same figures, which they can follow. Whether any particular lender or investor approves your application is of course their decision, and it rests on your business rather than on the document. You can judge the output for yourself from the <a href="./sample-plan.html">sample plan</a>.</p>
+        <details>
+          <summary>It produces what lenders generally ask to see: a written plan and a month-by-month 12-month cashflow forecast built from the same figures, which they can follow.</summary>
+          <span class="faq-rest">Whether any particular lender or investor approves your application is of course their decision, and it rests on your business rather than on the document. You can judge the output for yourself from the <a href="./sample-plan.html">sample plan</a>.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>Does it handle GST and New Zealand tax?</h3>
-        <p>Yes. The forecast handles GST on either the invoice or the payments basis, lets you choose the months you file, and can calculate income tax and set it aside so the bank balance you see is money you can actually spend.</p>
+        <details>
+          <summary>Yes. Set your rate, choose the invoice or the payments basis, and tick the months you file.</summary>
+          <span class="faq-rest">Income tax can be worked out and set aside, so the bank balance on screen is money you can actually spend, and a loss in an early month carries forward to reduce the tax on later profits rather than being ignored.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>Can I use it outside New Zealand?</h3>
-        <p>The planning and the cashflow method apply anywhere. The tax treatment is written for New Zealand, so if you are elsewhere you would want to look carefully at the GST and income tax lines, or leave them out and handle tax separately.</p>
+        <details>
+          <summary>Yes, it is built for it.</summary>
+          <span class="faq-rest">Pick your currency from nine — New Zealand, Australian, US, Canadian and Singapore dollars, pounds, euros, rand and rupees — and tell it what your tax is called: GST, VAT, HST or US sales tax. That choice changes the arithmetic, not just the wording. GST, VAT and HST give credit for the tax you pay on what you buy, so prices are entered without the tax; US sales tax gives no such credit, so prices are entered as advertised and the tax is added. Set your own rate, basis and filing months and the forecast follows. The worked examples and the plain-English guidance lean on New Zealand, and your own country&rsquo;s rules are still worth checking with a local accountant.</span>
+        </details>
       </div>
       <div class="faq-item">
         <h3>Can I get help if I get stuck?</h3>
-        <p>Yes, three ways. There is help beside every question in the app, there are <a href="./seminars.html">free online seminars</a> of about 35 minutes, and you can email <a href="mailto:support@b-plandiy.com">support@b-plandiy.com</a>. If you would rather not do it alone, the guided option includes two sessions with Paula and WhatsApp support.</p>
+        <details>
+          <summary>Yes, four ways. The questions that need explaining have a note beside them, and the Help centre in the header gathers those explanations together.</summary>
+          <span class="faq-rest">There are <a href="./seminars.html">free online seminars</a> of about thirty-five minutes. You can email <a href="mailto:support@b-plandiy.com">support@b-plandiy.com</a>. And if you would rather not do it alone, the guided option includes two one-to-one sessions and WhatsApp support.</span>
+        </details>
       </div>
     </div>
     <div class="faq-end">
       <p>Still stuck? Email <a href="mailto:support@b-plandiy.com">support@b-plandiy.com</a>
-      and Paula will come back to you, or come to one of the
+      and we will come back to you, or come to one of the
       <a href="./seminars.html">free seminars</a> and ask there.</p>
     </div>
   </div>
