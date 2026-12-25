@@ -320,6 +320,16 @@ footer a{color:var(--navy);text-decoration:underline;}
 .post-card p{font-size:15px;line-height:1.7;color:var(--grey);margin-bottom:10px;}
 .post-more{font-size:14px;font-weight:600;color:var(--navy);text-decoration:underline;}
 .post-more:hover{color:var(--azure);}
+/* A story card with a photo of the person whose story it is. */
+.post-card.with-photo{display:flex;gap:22px;align-items:flex-start;}
+.post-card.with-photo .post-photo{flex:0 0 165px;margin:0;}
+.post-card.with-photo .post-photo img{width:100%;height:auto;display:block;border-radius:8px;}
+.post-card.with-photo .post-photo figcaption{font-size:12px;color:#7A93B8;margin-top:7px;line-height:1.45;}
+.post-card.with-photo .post-body{min-width:0;}
+@media(max-width:620px){
+  .post-card.with-photo{display:block;}
+  .post-card.with-photo .post-photo{width:132px;float:left;margin:4px 16px 6px 0;}
+}
 /* Article body: a comfortable reading measure, not the full page width */
 .article{max-width:720px;margin:0 auto;padding:0 24px 60px;}
 .article h2{font-size:24px;font-weight:700;color:var(--navy);margin:34px 0 12px;line-height:1.35;}
@@ -496,12 +506,19 @@ footer a{color:var(--navy);text-decoration:underline;}
 
           <!-- ===== ADD NEW STORIES AT THE TOP OF THIS LIST ===== -->
 
-          <article class="post-card">
+          <article class="post-card with-photo">
+          <figure class="post-photo">
+            <img src="../img/regina-dewolf.jpg" width="760" height="1140" loading="lazy"
+                 alt="R de Wolf signing a copy of her book for a reader at a book launch"/>
+            <figcaption>R de Wolf, author and publisher</figcaption>
+          </figure>
+          <div class="post-body">
           <div class="post-meta">12 September 2026 &middot; R de Wolf</div>
           <h2><a href="./do-you-really-know-your-business.html">Do you really know your business?</a></h2>
           <p>Six years in, with a plan already written, testing B-PlanDIY showed me how much I had stopped looking at &mdash; and some of it was critical.</p>
           <a class="post-more" href="./do-you-really-know-your-business.html">Read more &rarr;</a>
-        </article>
+          </div>
+          </article>
 
         </div>
       </div>
