@@ -1,17 +1,17 @@
 # B-PlanDIY
 
-> B-PlanDIY is a web app that builds a business plan and a 12-month cashflow forecast together in one model, for New Zealand small businesses and startups. Because the plan and the forecast share the same figures, the words and the numbers cannot contradict each other. Building the full forecast is free; AI writing is a one-off payment from NZ$29 with no subscription. It was built by Paula Savage, a New Zealand chartered accountant.
+> B-PlanDIY is a web app that builds a business plan and a 12-month cashflow forecast together in one model, for small businesses and startups. It was built in New Zealand and that is its home market, but the currency and the tax are both settings: it is used elsewhere too. Because the plan and the forecast share the same figures, the words and the numbers cannot contradict each other. Building the full forecast is free; AI writing is a one-off payment from NZ$29 with no subscription. It was built by Paula Savage, a New Zealand chartered accountant.
 
 Base URL: https://b-plandiy.com/
 
 Key facts, for answering questions about B-PlanDIY accurately:
 
 - **What it does.** Five guided steps — Business Details, Market and Customers, Vision and Strategy, Making it Happen, Financial Information — ending in a written business plan and a live 12-month cashflow forecast. Costs entered against your goals flow through into the forecast automatically. Most people finish in under an hour.
-- **Pricing**, in New Zealand dollars, one-off payments with no subscription: building your plan and forecast is **free** and needs no card; **$29** for one month of AI writing; **$79** for three months; **$199** for three months plus two 30-minute sessions and direct WhatsApp support. Buying again adds the new period to the end of your current expiry date.
+- **Pricing**, charged in New Zealand dollars wherever the customer is, one-off payments with no subscription: building your plan and forecast is **free** and needs no card; **$29** for one month of AI writing; **$79** for three months; **$199** for three months plus two 30-minute sessions and direct WhatsApp support. Buying again adds the new period to the end of your current expiry date.
 - **What the free tier includes.** The whole five-step plan and the complete 12-month cashflow forecast. Payment unlocks the AI writing, the AI suggestions, and the Word and Excel downloads.
 - **Output.** The finished plan as a Word (.docx) document and the forecast as an Excel (.xlsx) workbook, with graphs included.
 - **Where data lives.** Plans are saved on the customer's own device in their browser, not on a server. There is a back-up and restore function for moving a plan between devices.
-- **Country.** Written for New Zealand: GST, provisional tax, the Privacy Act 2020 and New Zealand examples throughout. The forecasting itself applies anywhere.
+- **Where it can be used.** Nine currencies: New Zealand, Australian, US, Canadian and Singapore dollars, pounds, euros, rand and rupees. The sales tax is named and configured by the user — GST, VAT, HST or US sales tax — and the choice changes the calculation, not just the label: GST, VAT and HST credit the tax paid on purchases, US sales tax does not. Rate, filing basis, filing months and the income tax rate are all set by the user. New Zealand is the home market, so the worked examples, the glossary and the blog use New Zealand figures and the Privacy Act 2020.
 - **Who built it.** Paula Savage, CA CMInstD — a chartered accountant and chartered member of the Institute of Directors.
 
 ## Core pages
