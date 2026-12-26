@@ -7663,6 +7663,10 @@ export default function App(){
     goals:{t:"a goal",n:"Goals",
       p:["Three to six things you will actually do in the next year, each with a number and a date on it.",
          "Grow sales is a wish. Secure a regular Saturday site by March is a goal - you will know on the day whether you did it."]},
+    goalSales:{t:"extra sales from a goal",n:"Extra sales from a goal",
+      p:["How many more units this goal sells over twelve months, on top of the sales already in your Step 5 figures.",
+         "Nothing here reaches the forecast until you tick the box in Step 5 that adds the extra units from your Step 4 goals. That switch exists because many people have already built the growth into the figures they typed, and counting it twice is the easiest mistake to make on this screen.",
+         "Each goal has its own start month and build-up, so a goal that starts in month eight only delivers part of its year inside this forecast."]},
     goalExpenses:{t:"the cost of a goal",n:"The cost of a goal",
       p:["What this goal will cost you that you are not already spending.",
          "Being honest here is what turns a goal into a plan. If it needs $4,000 you do not have, better to find that out now than in June."]},
@@ -7709,7 +7713,7 @@ export default function App(){
   var HELP_GROUPS = [
     {s:"Step 2 - Market & customers", ids:["targetCustomer","marketOpportunity","problemGap","competitors","competitiveAdvantage"]},
     {s:"Step 3 - Vision & strategy",  ids:["vision","positionStatement","values","swot","ip","goals"]},
-    {s:"Step 4 - Making it happen",   ids:["goalExpenses"]},
+    {s:"Step 4 - Making it happen",   ids:["goalSales","goalExpenses"]},
     {s:"Step 5 - Finances",           ids:["assets","depreciation","debtors","creditors","drawings","expenses"]}
   ];
 
@@ -8503,7 +8507,8 @@ export default function App(){
           {sw("spend4")&&(<>
           <div style={{display:"flex",gap:12,alignItems:"flex-start",flexWrap:"wrap"}}>
             <div style={{flex:"1 1 300px",minWidth:0}}>
-              <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>How many extra sales units will each goal deliver over the next 12 months?</div>
+              <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>How many extra sales units will each goal deliver over the next 12 months?{Andi("goalSales")}</div>
+              {AndiSays("goalSales")}
               <span style={{fontSize:13,color:"#29384A",marginBottom:6,display:"block"}}>One line per goal, so the total is easy to check. Leave a goal blank if it does not add sales.</span>
               <div style={{fontSize:13,color:"#29384A",background:"#EAF0F9",border:"1px solid #E3E8F0",borderRadius:6,padding:"7px 10px",marginBottom:8,lineHeight:1.5}}>Tip: if your business provides services, units may be hours or jobs.</div>
               <div style={{marginBottom:6}}><button style={gsLoading?suggestBtnBusy:suggestBtn} onClick={suggestGoalSales} disabled={gsLoading}>{gsLoading?busyLabel("Working on it\u2026"):"Suggest with AI"}</button></div>
@@ -9875,7 +9880,7 @@ export default function App(){
             {label:"Cashflow",action:function(){setShowDirection(false);setStepAndSave(4);setTimeout(function(){setPreviewTab("cashflow");},50);}},
           ].map(function(item){return <button key={item.label} onClick={item.action} style={Object.assign({fontFamily:"inherit",fontSize:14,fontWeight:700,padding:"11px 20px",borderRadius:10,cursor:"pointer",whiteSpace:"nowrap"}, {background:"#01236D",color:"#fff",border:"1px solid #01236D"})}>{item.label}</button>;})}
         </div>
-        <BackupHelp/><HelpCentre/>{StorageWarnings()}
+        {BackupHelp()}{HelpCentre()}{StorageWarnings()}
         <div style={cardStyle}>
           {StepNav(stepDefs.length)}
           <div style={{fontSize:11,fontWeight:700,color:"#5A6C7E",letterSpacing:"0.09em",textTransform:"uppercase",marginBottom:8}}>Summary</div>
@@ -9947,7 +9952,7 @@ export default function App(){
           {!loading&&<button style={{fontFamily:"inherit",fontSize:13,fontWeight:600,padding:"9px 18px",borderRadius:6,border:"none",background:"#01236D",color:"#fff",cursor:"pointer"}} onClick={function(){generateWordDoc();}}>Download Word (.docx)</button>}
           <span style={{marginLeft:"auto"}}/>{HelpChip()}{AiAccessPill()}{BackupButtons()}
         </div>
-        <BackupHelp/><HelpCentre/>{StorageWarnings()}
+        {BackupHelp()}{HelpCentre()}{StorageWarnings()}
         {/* Only alongside the buttons it describes. While the plan is still
             being written there is nothing to download, and the note read as
             a comment on the empty box below it. */}
@@ -10018,7 +10023,7 @@ export default function App(){
           {label:"Cashflow",action:function(){setStepAndSave(4);setTimeout(function(){setPreviewTab("cashflow");},50);}},
         ].map(function(item){return <button key={item.label} onClick={item.action} style={Object.assign({fontFamily:"inherit",fontSize:14,fontWeight:700,padding:"11px 20px",borderRadius:10,cursor:"pointer",whiteSpace:"nowrap"}, Object.assign({background:"#01236D",color:"#fff",border:"1px solid #01236D"},(item.label==="Summary"&&step===stepDefs.length-1)?{boxShadow:"0 0 0 3px rgba(208,177,111,0.55)"}:{}))}>{item.label}</button>;})}
       </div>
-      <BackupHelp/><HelpCentre/>{StorageWarnings()}
+      {BackupHelp()}{HelpCentre()}{StorageWarnings()}
       <div style={cardStyle}>
         {StepNav(step)}
         <div style={{fontSize:11,fontWeight:700,color:"#5A6C7E",letterSpacing:"0.09em",textTransform:"uppercase",marginBottom:8}}>{currentStep.label}</div>
