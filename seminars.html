@@ -105,6 +105,14 @@ a.nav-logo:hover span{color:var(--azure);}
   font-size:15px;font-weight:700;text-decoration:none;white-space:nowrap;
   transition:transform .12s,box-shadow .12s;}
 .hero-cta:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(1,35,109,0.25);}
+/* What to expect and Who it is for sit side by side, the same way Where to
+   get help and the glossary do on the Resources page. One column below 980px. */
+.sem-cols{max-width:1180px;margin:0 auto;padding:0 24px;display:grid;
+  grid-template-columns:1fr 1fr;gap:52px;align-items:start;}
+.sem-cols .section-header{text-align:left !important;}
+.sem-cols .section-title{font-size:clamp(20px,2.4vw,28px);}
+.sem-cols ul{margin:0;}
+@media(max-width:980px){.sem-cols{grid-template-columns:1fr;gap:40px;}}
 @media(max-width:560px){.hero-row{gap:14px;}.hero-cta{padding:9px 20px;font-size:14px;}}
 .hero-cols{display:block;text-align:center;margin-bottom:46px;}
 /* Points run across the full width in one row, with the image below */
@@ -543,14 +551,6 @@ footer a{color:var(--navy);text-decoration:underline;}
     </div>
     <!-- DATES: these three, and the matching options in the registration form
          below, are the only places a date appears. Change them together. -->
-    <figure style="margin:20px auto 0;max-width:380px;">
-      <img src="img/tai-tokerau-pitch.jpg" width="1200" height="900" loading="lazy"
-           alt="Paula Savage presenting B-PlanDIY from a stage, beside a screen showing the five steps and New Zealand small business figures"
-           style="width:188px;max-width:100%;height:auto;display:block;margin:0 auto;border-radius:8px;"/>
-      <figcaption style="font-size:11.5px;color:var(--grey);margin-top:8px;line-height:1.45;white-space:nowrap;">
-        Presenting in Tai Tokerau &mdash; the seminars run online.
-      </figcaption>
-    </figure>
   </div>
   <div style="max-width:820px;margin:0 auto;">
     <div style="border:1px solid var(--line);border-radius:14px;padding:24px 28px;margin-bottom:16px;">
@@ -583,12 +583,21 @@ footer a{color:var(--navy);text-decoration:underline;}
 </section>
 
 <section style="background:var(--ice);padding:64px 24px;">
-  <div class="section-header" style="text-align:center;margin-bottom:34px;">
-    <div class="eyebrow eyebrow-lg">How It Works</div>
-    <h2 class="section-title">What to expect</h2>
-  </div>
-  <div style="max-width:820px;margin:0 auto;">
-        <ul style="list-style:none;padding:0;font-size:16px;line-height:2;color:var(--grey);">
+  <figure style="margin:0 auto 42px;max-width:376px;">
+    <img src="img/tai-tokerau-pitch.jpg" width="1200" height="900" loading="lazy"
+         alt="Paula Savage presenting B-PlanDIY from a stage, beside a screen showing the five steps and New Zealand small business figures"
+         style="width:100%;height:auto;display:block;border-radius:10px;"/>
+    <figcaption style="font-size:12px;color:var(--grey);margin-top:9px;line-height:1.5;text-align:center;">
+      Presenting in Tai Tokerau &mdash; the seminars run online.
+    </figcaption>
+  </figure>
+  <div class="sem-cols">
+    <div>
+      <div class="section-header" style="margin-bottom:20px;">
+        <div class="eyebrow eyebrow-lg">How It Works</div>
+        <h2 class="section-title">What to expect</h2>
+      </div>
+      <ul style="list-style:none;padding:0;font-size:16px;line-height:2;color:var(--grey);">
       <li>&bull; Thirty-five minutes: about thirty of content and five for questions</li>
       <li>&bull; Online, run by Paula Savage &mdash; chartered accountant, and the person who built B-PlanDIY</li>
       <li>&bull; Free, with no catch and no sales pitch at the end</li>
@@ -600,16 +609,13 @@ footer a{color:var(--navy);text-decoration:underline;}
       Other people attending can see the name you join with, so use whatever name you are
       comfortable with.
     </p>
-  </div>
-</section>
-
-<section style="background:#fff;padding:64px 24px;">
-  <div class="section-header" style="text-align:center;margin-bottom:30px;">
-    <div class="eyebrow eyebrow-lg">Who It Is For</div>
-    <h2 class="section-title">No experience assumed</h2>
-  </div>
-  <div style="max-width:820px;margin:0 auto;">
-    <ul style="list-style:none;padding:0;font-size:16px;line-height:2;color:var(--grey);">
+    </div>
+    <div>
+      <div class="section-header" style="margin-bottom:20px;">
+        <div class="eyebrow eyebrow-lg">Who It Is For</div>
+        <h2 class="section-title">No experience assumed</h2>
+      </div>
+      <ul style="list-style:none;padding:0;font-size:16px;line-height:2;color:var(--grey);">
       <li>&bull; Anyone thinking about starting a business</li>
       <li>&bull; Owners who have never written a plan and are being asked for one</li>
       <li>&bull; Anyone whose bank, landlord or funder wants a forecast</li>
@@ -619,13 +625,8 @@ footer a{color:var(--navy);text-decoration:underline;}
       You do not need an accounting background, and you do not need to have started anything yet.
       If you have a rough idea and a lot of questions, that is exactly the right place to be.
     </p>
+    </div>
   </div>
-</section>
-
-<section class="final">
-  <h2>Come to the next one</h2>
-  <p>Free, thirty-five minutes, and you can leave with a plan half built.</p>
-  <a href="#register" class="btn-primary" data-seminar="open">Register now</a>
 </section>
 
 <section id="register" style="background:var(--ice);color:var(--navy);padding:60px 24px;">
