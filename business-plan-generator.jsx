@@ -1011,6 +1011,14 @@ function calcCashflow(f){
       gainOnSale:Math.round(gainOnSale),
       depnReversal:Math.round(depnReversal),
       cashFromTrading:Math.round(cashSales-cashCogs-expPaidNow-expPaidLagged),
+      // The arithmetic behind the four reconciliation rows, carried so the
+      // table can show its working when someone asks where a figure came
+      // from. Nothing in the forecast reads these - they are the sums
+      // themselves, kept so they can be shown rather than re-derived.
+      cashSales:Math.round(cashSales),
+      cashCogs:Math.round(cashCogs),
+      expCash:Math.round(expCash),
+      expPaid:Math.round(expPaidNow+expPaidLagged),
       txDetail,otherTx,
       netCashflow,
       openingBalance:openBal,
@@ -1031,7 +1039,88 @@ function calcCashflow(f){
 // nothing a visitor could not already read off the forecast table.
 if(typeof window!=="undefined")window.__bpdCalc=calcCashflow;
 
+// Where a reconciliation figure came from, in the reader's own numbers.
+// A definition tells someone what a row means; this tells them how THEIR
+// figure was arrived at, which is checkable against the rows above it and
+// teaches the idea on the way past. Returns lines, or null for rows whose
+// label already says everything.
+function explainCell(r,k,money){
+  var m=function(v){return money(Math.abs(Math.round(v)));};
+  var mo=r.month;
+  if(k==="rcStockCred"){
+    var paid=r.cashCogs||0, charged=r.cogs||0, d=charged-paid;
+    return [ "You paid "+m(paid)+" for stock and supplies in "+mo+".",
+             "Cost of sales charged against profit was "+m(charged)+".",
+             d<0 ? "So "+m(d)+" more left the bank than profit was charged - it is stock on the shelf, or suppliers paid early."
+                 : "So "+m(d)+" less left the bank than profit was charged - stock sold out of what you already held, or suppliers not yet paid." ];
+  }
+  if(k==="rcDebtors"){
+    var inv=r.revenue||0, got=r.cashSales||0, e=got-inv;
+    return [ "You invoiced "+m(inv)+" in "+mo+".",
+             "You collected "+m(got)+".",
+             e<0 ? "So "+m(e)+" of it is still owed to you and has not reached the bank."
+                 : "So "+m(e)+" more came in than you invoiced - earlier sales being collected now." ];
+  }
+  if(k==="rcExpTiming"){
+    var inc=r.expCash||0, pd=r.expPaid||0, g=inc-pd;
+    return [ "Running costs charged against profit in "+mo+": "+m(inc)+".",
+             "Actually paid: "+m(pd)+".",
+             g>0 ? "So "+m(g)+" is incurred but not yet paid." : "So "+m(g)+" of earlier costs was paid this month." ];
+  }
+  if(k==="depreciation"){
+    return [ "Depreciation of "+m(r.depreciation||0)+" was charged against profit in "+mo+".",
+             "Nobody was paid it - it is the drop in what your equipment is worth.",
+             "So it is added back on the way to cash." ];
+  }
+  if(k==="interestNonCash"){
+    return [ "Interest of "+m(r.interestNonCash||0)+" was charged against profit in "+mo+".",
+             "The money for it already left in your loan repayment, which sits in Loans below.",
+             "Adding it back here stops it being counted twice." ];
+  }
+  if(k==="rcGainSale"){
+    var g2=r.gainOnSale||0;
+    return [ (g2>=0?"A gain of ":"A loss of ")+m(g2)+" on the sale went through profit in "+mo+".",
+             "The money itself came in through Asset transactions below.",
+             "So it comes back out here, or the sale would be counted twice." ];
+  }
+  if(k==="incomeTax"){
+    return [ "Estimated at "+(r.taxRate||0)+"% of taxable profit.",
+             "An estimate only - the real liability depends on your whole tax position." ];
+  }
+  return null;
+}
+
+// The whole reconciliation in one sentence, in the reader's own figures.
+// Profit and the bank movement are different numbers and people assume one
+// is wrong; naming the gap and what makes it up settles that before they
+// start reading rows.
+function profitToCashLine(rows){
+  if(!rows||!rows.length)return null;
+  var sum=function(k){return rows.reduce(function(a,r){return a+(r[k]||0);},0);};
+  var profit=sum("netProfit");
+  var cash=rows[rows.length-1].closingBalance-rows[0].openingBalance;
+  var gap=cash-profit;
+  if(Math.abs(gap)<1)return null;
+  var bits=[];
+  var depn=sum("depreciation"), intr=sum("interestNonCash");
+  var nonCash=depn+intr;
+  if(nonCash)bits.push(fmt(nonCash)+" of depreciation and interest that is not money leaving");
+  var stock=sum("rcStockCred"), debt=sum("rcDebtors"), expT=sum("rcExpTiming");
+  if(stock)bits.push(fmt(Math.abs(stock))+(stock<0?" tied up in stock and suppliers":" freed up from stock and suppliers"));
+  if(debt)bits.push(fmt(Math.abs(debt))+(debt<0?" still owed to you":" collected from earlier sales"));
+  if(expT)bits.push(fmt(Math.abs(expT))+(expT>0?" of costs not yet paid":" of earlier costs paid"));
+  var other=sum("otherTx");
+  if(Math.abs(other)>=1)bits.push(fmt(Math.abs(other))+(other<0?" out through loans, assets and tax":" in through loans, assets and tax"));
+  if(!bits.length)return null;
+  var last=bits.pop();
+  return "Profit for the year is "+fmt(profit)+", but the bank "+(cash<0?"falls":"rises")+" by "+
+    fmt(Math.abs(cash))+". The difference is "+(bits.length?bits.join(", ")+" and "+last:last)+".";
+}
+
 function CfTable({rows}){
+  // Which figure the reader has asked about: {k:row key, i:month index}.
+  // Declared before the early return so the hook order never changes.
+  var pickState=useState(null);var pick=pickState[0];var setPick=pickState[1];
   if(!rows||!rows.length)return <div/>;
   function totals(key){return rows.reduce(function(s,r){return s+(r[key]||0);},0);}
   const expTotals={};
@@ -1141,11 +1230,36 @@ function CfTable({rows}){
                   ?"Profit to Cash (starting from Net Profit, before income tax)"
                   :"Profit to Cash"}
               </td></tr>
-              {recon.map(function(x){return (<tr key={x.k}>
-                <td style={tdF}>{x.l}</td>
-                {rows.map(function(r){return <td key={r.month} style={td}>{fmt(r[x.k]||0)}</td>;})}
-                <td style={Object.assign({},tot,totB)}>{fmt(totals(x.k))}</td>
-              </tr>);})}
+              {recon.map(function(x){
+                var open=!!(pick&&pick.k===x.k);
+                var lines=open?explainCell(rows[pick.i],x.k,fmt):null;
+                return (<React.Fragment key={x.k}>
+                  <tr>
+                    <td style={tdF}>{x.l}</td>
+                    {rows.map(function(r,ri){
+                      var on=open&&pick.i===ri;
+                      return <td key={r.month} role="button" tabIndex={0}
+                        title="Where did this come from?"
+                        onClick={function(){setPick(on?null:{k:x.k,i:ri});}}
+                        onKeyDown={function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();setPick(on?null:{k:x.k,i:ri});}}}
+                        style={Object.assign({},td,{cursor:"pointer",background:on?"#FBF6EA":undefined,
+                          boxShadow:on?"inset 0 0 0 1.5px #D0B16F":undefined})}>{fmt(r[x.k]||0)}</td>;
+                    })}
+                    <td style={Object.assign({},tot,totB)}>{fmt(totals(x.k))}</td>
+                  </tr>
+                  {!!lines&&(<tr>
+                    <td colSpan={rows.length+2} style={{padding:"10px 14px 13px",background:"#FFFDF7",
+                      borderBottom:"1px solid #E3E8F0",borderLeft:"3px solid #D0B16F"}}>
+                      <div style={{fontSize:13.5,lineHeight:1.6,color:"#29384A",maxWidth:760}}>
+                        {lines.map(function(t,n){return <div key={n} style={{marginTop:n?4:0}}>{t}</div>;})}
+                      </div>
+                      <button type="button" onClick={function(){setPick(null);}}
+                        style={{marginTop:7,background:"none",border:"none",padding:0,cursor:"pointer",
+                          fontFamily:"inherit",fontSize:12.5,color:"#5A6C7E",textDecoration:"underline"}}>Hide</button>
+                    </td>
+                  </tr>)}
+                </React.Fragment>);
+              })}
               <tr>
                 <td style={totF}>Cash from trading</td>
                 {rows.map(function(r){return <td key={r.month} style={tot}>{fmt(r.cashFromTrading||0)}</td>;})}
@@ -1219,7 +1333,15 @@ function CfTable({rows}){
       </table>
     </div>
   );
-  return cftable;
+  // The sentence sits above the table rather than inside it, so it does not
+  // scroll sideways with the months.
+  var p2c=profitToCashLine(rows);
+  if(!p2c)return cftable;
+  return (<>
+    <div style={{fontSize:14,lineHeight:1.6,color:"#29384A",background:"#EAF0F9",
+      border:"1px solid #CFE0F2",borderRadius:8,padding:"11px 14px",marginBottom:10,maxWidth:900}}>{p2c}</div>
+    {cftable}
+  </>);
 }
 
 function ChartTip({active,payload,label}){
@@ -1242,6 +1364,27 @@ function CfCharts({rows,expCatsData}){
   const npData=rows.map(function(r){return{name:shortMonth(r.month),value:r.netProfit};});
   const cbData=rows.map(function(r){return{name:shortMonth(r.month),value:r.closingBalance};});
   const unitsData=rows.map(function(r){return{name:shortMonth(r.month),units:r.units||0,revenue:r.revenue||0};});
+  // Profit to cash as a bridge. Rows tell you the pieces; the bridge tells
+  // you the story - where profit started, what pulled it about, where the
+  // bank ended up. Totals are navy, money added is green, money taken out
+  // is red, which is the convention a bank manager will already know.
+  const sumK=function(k){return rows.reduce(function(a2,r){return a2+(r[k]||0);},0);};
+  const wfProfit=sumK("netProfit");
+  const wfCash=rows[rows.length-1].closingBalance-rows[0].openingBalance;
+  const wfSteps=[["Depreciation","depreciation"],["Interest","interestNonCash"],
+                 ["Gain on sale","rcGainSale"],["Sales not yet collected","rcDebtors"],
+                 ["Stock and suppliers","rcStockCred"],["Costs not yet paid","rcExpTiming"]]
+    .map(function(p2){return{name:p2[0],v:sumK(p2[1])};}).filter(function(x){return Math.round(x.v)!==0;});
+  const wfOther=Math.round(sumK("otherTx"));
+  if(wfOther!==0)wfSteps.push({name:"Loans, assets and tax",v:wfOther});
+  var wfRun=wfProfit;
+  const wfData=[{name:"Net profit",base:Math.min(0,wfProfit),delta:Math.abs(wfProfit),kind:"total",val:wfProfit}]
+    .concat(wfSteps.map(function(x){
+      var from=wfRun, to=wfRun+x.v; wfRun=to;
+      return {name:x.name,base:Math.min(from,to),delta:Math.abs(to-from),kind:x.v>=0?"up":"down",val:x.v};
+    }))
+    .concat([{name:"Cash movement",base:Math.min(0,wfCash),delta:Math.abs(wfCash),kind:"total",val:wfCash}]);
+  const wfShow=Math.abs(wfCash-wfProfit)>=1;
 
   return (
     <div style={{marginTop:24}}>
@@ -1300,6 +1443,25 @@ function CfCharts({rows,expCatsData}){
           </Bar>
         </BarChart>
       </ResponsiveContainer>
+      {wfShow&&(<>
+        <div style={{fontSize:13,fontWeight:600,color:"#5A6C7E",margin:"20px 0 2px",textTransform:"uppercase",letterSpacing:"0.05em"}}>From Profit to Cash</div>
+        <div style={{fontSize:12,color:"#5A6C7E",margin:"0 0 8px"}}>Why the year&rsquo;s profit and the year&rsquo;s bank movement are different numbers.</div>
+        <ResponsiveContainer width="100%" height={230}>
+          <BarChart data={wfData} margin={{top:4,right:8,left:8,bottom:0}}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#FCFCFA"/>
+            <XAxis dataKey="name" tick={{fontSize:10}} axisLine={false} tickLine={false} interval={0}/>
+            <YAxis tickFormatter={axisFmt} tick={{fontSize:11}} axisLine={false} tickLine={false} width={62}/>
+            <Tooltip formatter={function(v,n,o){return[fmt((o&&o.payload&&o.payload.val)||0),(o&&o.payload&&o.payload.name)||""];}}
+                     labelFormatter={function(){return "";}}/>
+            <ReferenceLine y={0} stroke="#E3E8F0"/>
+            <Bar dataKey="base" stackId="w" fill="transparent" isAnimationActive={false}/>
+            <Bar dataKey="delta" stackId="w" radius={[3,3,0,0]}>
+              {wfData.map(function(d,i){return <Cell key={i}
+                fill={d.kind==="total"?"#01236D":(d.kind==="up"?"#1F7A7C":"#B14A38")}/>;})}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </>)}
     </div>
   );
 }
