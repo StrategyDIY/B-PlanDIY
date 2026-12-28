@@ -4411,6 +4411,50 @@ export default function App(){
         return canvas.toDataURL("image/png").split(",")[1];
       }
 
+      // The profit-to-cash bridge, drawn the same way as on screen: one floating
+      // bar per step, navy for the two totals, green where cash was added and
+      // red where it was taken out. The export redraws every chart rather than
+      // screenshotting the page, so a chart added to the app does not reach
+      // Word until it is drawn here too. Labels wrap because "Sales not yet
+      // collected" does not fit an eighth of 680px on one line.
+      function makeWaterfallChart(title,data){
+        var canvas=document.createElement("canvas");
+        var W=680,padL=64,padR=28,padT=34,padB=52;
+        var plotH=210,plotW=W-padL-padR;
+        canvas.width=W;canvas.height=padT+plotH+padB;
+        var ctx=canvas.getContext("2d");
+        ctx.fillStyle="#ffffff";ctx.fillRect(0,0,W,canvas.height);
+        ctx.fillStyle="#01236D";ctx.font="bold 14px Arial";ctx.textAlign="center";
+        ctx.fillText(title,W/2,20);
+
+        // Both ends of every bar matter, since the bars float.
+        var ends=[];
+        data.forEach(function(d){ends.push(d.base);ends.push(d.base+d.delta);});
+        var sc=chartScale(ends,padT,plotH);
+        drawAxes(ctx,sc,padL,padT,plotH,plotW,true);
+
+        var slot=plotW/data.length, bw=Math.min(42,slot*0.62);
+        data.forEach(function(d,i){
+          var cx=padL+i*slot+slot/2;
+          var yTop=sc.y(d.base+d.delta), yBot=sc.y(d.base);
+          ctx.fillStyle=d.kind==="total"?"#01236D":(d.kind==="up"?"#1F7A7C":"#B14A38");
+          ctx.fillRect(cx-bw/2,yTop,bw,Math.max(1,yBot-yTop));
+        });
+
+        ctx.fillStyle="#5A6C7E";ctx.font="9.5px Arial";ctx.textAlign="center";
+        data.forEach(function(d,i){
+          var cx=padL+i*slot+slot/2, words=d.name.split(" "), line="", lines=[];
+          words.forEach(function(w){
+            var t=line?line+" "+w:w;
+            if(line&&ctx.measureText(t).width>slot-6){lines.push(line);line=w;}
+            else line=t;
+          });
+          if(line)lines.push(line);
+          lines.slice(0,3).forEach(function(l,k){ctx.fillText(l,cx,padT+plotH+13+k*11);});
+        });
+        return canvas.toDataURL("image/png").split(",")[1];
+      }
+
       function makePieChart(title,pieData){
         var total=pieData.reduce(function(s,d){return s+d.v;},0);
         if(!total)return null;
@@ -4483,6 +4527,32 @@ export default function App(){
 
           pushChart("Net Profit / (Loss)",makeLineChart("Net Profit / (Loss)",npData,"#1F7A7C","#B14A38",true),IMG_W,IMG_H);
           pushChart("Closing Bank Balance",makeBarChart("Closing Bank Balance",cbData,"#1F7A7C","#B14A38",true),IMG_W,IMG_H);
+
+          // Mirrors the wfData built in CfCharts. Kept here rather than shared
+          // because the chart component is not in scope during the export.
+          var wfSum=function(k){return cfRows.reduce(function(a,r){return a+(r[k]||0);},0);};
+          var wfProfit=wfSum("netProfit");
+          var wfCash=cfRows[cfRows.length-1].closingBalance-cfRows[0].openingBalance;
+          var wfSteps=[["Depreciation","depreciation"],["Interest","interestNonCash"],
+                       ["Gain on sale","rcGainSale"],["Sales not yet collected","rcDebtors"],
+                       ["Stock and suppliers","rcStockCred"],["Costs not yet paid","rcExpTiming"]]
+            .map(function(p2){return{name:p2[0],v:wfSum(p2[1])};})
+            .filter(function(x){return Math.round(x.v)!==0;});
+          var wfOther=Math.round(wfSum("otherTx"));
+          if(wfOther!==0)wfSteps.push({name:"Loans, assets and tax",v:wfOther});
+          var wfRun=wfProfit;
+          var wfData=[{name:"Net profit",base:Math.min(0,wfProfit),delta:Math.abs(wfProfit),kind:"total"}]
+            .concat(wfSteps.map(function(x){
+              var from=wfRun, to=wfRun+x.v; wfRun=to;
+              return {name:x.name,base:Math.min(from,to),delta:Math.abs(to-from),kind:x.v>=0?"up":"down"};
+            }))
+            .concat([{name:"Cash movement",base:Math.min(0,wfCash),delta:Math.abs(wfCash),kind:"total"}]);
+          // Same test as the screen: nothing to bridge when profit is the cash.
+          if(Math.abs(wfCash-wfProfit)>=1){
+            graphChildren.push(new Paragraph({spacing:{after:60},children:[new TextRun(Object.assign({text:"From Profit to Cash",bold:true,size:22,font:FONT},OWN?{}:{color:ACCENT}))]}));
+            graphChildren.push(new Paragraph({spacing:{after:120},children:[new TextRun({text:profitToCashLine(cfRows),size:18,color:"5A6C7E",font:FONT})]}));
+            graphChildren.push(new Paragraph({spacing:{after:240},children:[new ImageRun({data:Uint8Array.from(atob(makeWaterfallChart("From Profit to Cash",wfData)),function(ch){return ch.charCodeAt(0);}),transformation:{width:IMG_W,height:Math.round(IMG_W*296/CW)},type:"png"})]}));
+          }
         }catch(imgErr){
           graphChildren.push(new Paragraph({children:[new TextRun({text:"(Charts not available in this export)",size:18,color:"6b7280",font:FONT})]}));
         }
@@ -7949,6 +8019,13 @@ export default function App(){
             </div>
           </div>
 
+          <div style={hd}>Keeping your work</div>
+          <div style={{borderTop:"1px solid #E3E8F0",paddingTop:11,fontSize:13.5,lineHeight:1.62,color:"#29384A"}}>
+            <p style={{margin:0}}>Your plan is saved on this device as you type. We never see it and keep no copy, so this browser is the only place it exists.</p>
+            <p style={{margin:"8px 0 0"}}>Use <strong>Back up my plan</strong> at the top to download a file you keep yourself, and <strong>Restore my plan</strong> at the bottom to put it back. The Word and Excel downloads are finished documents and cannot be loaded back in.</p>
+            <p style={{margin:"8px 0 0"}}><a href="https://b-plandiy.com/resources#storage" target="_blank" rel="noopener" style={{color:"#1B4FA8"}}>How to stop your browser clearing it</a></p>
+          </div>
+
           {HELP_GROUPS.map(function(g){
             return (<div key={g.s}>
               <div style={hd}>{g.s}</div>
@@ -7972,13 +8049,6 @@ export default function App(){
               })}
             </div>);
           })}
-
-          <div style={hd}>Keeping your work</div>
-          <div style={{borderTop:"1px solid #E3E8F0",paddingTop:11,fontSize:13.5,lineHeight:1.62,color:"#29384A"}}>
-            <p style={{margin:0}}>Your plan is saved on this device as you type. We never see it and keep no copy, so this browser is the only place it exists.</p>
-            <p style={{margin:"8px 0 0"}}>Use <strong>Back up my plan</strong> at the top to download a file you keep yourself, and <strong>Restore my plan</strong> at the bottom to put it back. The Word and Excel downloads are finished documents and cannot be loaded back in.</p>
-            <p style={{margin:"8px 0 0"}}><a href="https://b-plandiy.com/resources#storage" target="_blank" rel="noopener" style={{color:"#1B4FA8"}}>How to stop your browser clearing it</a></p>
-          </div>
 
           <div style={hd}>Still stuck</div>
           <div style={{borderTop:"1px solid #E3E8F0",paddingTop:11,fontSize:13.5,color:"#29384A"}}>
