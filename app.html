@@ -2244,6 +2244,9 @@ function App(){
   var helpOpenState=useState("");var helpOpen=helpOpenState[0];var setHelpOpen=helpOpenState[1];
   var showHelpState=useState(false);var showHelp=showHelpState[0];var setShowHelp=showHelpState[1];
   var helpPickState=useState("");var helpPick=helpPickState[0];var setHelpPick=helpPickState[1];
+  // Which walkthrough is open in the Help centre, and the element to seek on.
+  var vidPickState=useState(0);var vidPick=vidPickState[0];var setVidPick=vidPickState[1];
+  var helpVideoRef=useRef(null);
   // The one-time explanation of where the plan lives. Shown after they have
   // typed something real, never on arrival: before anyone has invested
   // anything there is nothing to protect and no reason to read it. The
@@ -8231,6 +8234,16 @@ function App(){
 
   // The chips only help once you are looking at the field they sit beside.
   // This says help exists at all, before anyone is stuck.
+  // The five walkthroughs. Chapter times are measured from the finished files,
+  // not estimated, so a jump-in link lands on the first word of its chapter.
+  var HELP_VIDEOS = [
+    {n:1, step:"1", name:"Business Details", dur:"1:51", src:"help/help-step1.mp4", chapters:[{t:0,l:"Where your plan lives"},{t:32,l:"The problem or gap"},{t:57,l:"Position statement"},{t:88,l:"Intellectual property"}]},
+    {n:2, step:"2", name:"Market & Customers", dur:"2:31", src:"help/help-step2.mp4", chapters:[{t:0,l:"What this step is for"},{t:28,l:"Target customer"},{t:56,l:"Target market opportunity"},{t:88,l:"Competitors"},{t:119,l:"Competitive advantage"}]},
+    {n:3, step:"3", name:"Vision & Strategy", dur:"2:36", src:"help/help-step3.mp4", chapters:[{t:0,l:"What this step is for"},{t:23,l:"Vision"},{t:52,l:"Values"},{t:93,l:"SWOT"},{t:122,l:"Goals, and why Step 4 depends on them"}]},
+    {n:4, step:"4", name:"Making it Happen", dur:"1:48", src:"help/help-step4.mp4", chapters:[{t:0,l:"What this step is for"},{t:21,l:"Extra sales from a goal"},{t:56,l:"The cost of a goal"},{t:80,l:"How this becomes the forecast"}]},
+    {n:5, step:"5", name:"Financial Information", dur:"4:29", src:"help/help-step5.mp4", chapters:[{t:0,l:"What to have ready"},{t:24,l:"How much you need to start or grow"},{t:51,l:"Cash in the bank on day one"},{t:65,l:"Money owed to you"},{t:80,l:"Money you owe"},{t:101,l:"Equipment and vehicles you own"},{t:116,l:"Depreciation"},{t:137,l:"Loans owing on day one"},{t:149,l:"Drawings"},{t:168,l:"Tax"},{t:217,l:"Monthly expenses"},{t:236,l:"Why profit and cash are different"}]}
+  ];
+
   var HELP_GROUPS = [
     {s:"Step 2 - Market & customers", ids:["targetCustomer","marketOpportunity","problemGap","competitors","competitiveAdvantage"]},
     {s:"Step 3 - Vision & strategy",  ids:["vision","positionStatement","values","swot","ip","goals"]},
@@ -8280,6 +8293,41 @@ function App(){
             <p style={{margin:"8px 0 0"}}>Use <strong>Back up my plan</strong> at the top to download a file you keep yourself, and <strong>Restore my plan</strong> at the bottom to put it back. The Word and Excel downloads are finished documents and cannot be loaded back in.</p>
             <p style={{margin:"8px 0 0"}}><a href="https://b-plandiy.com/resources#storage" target="_blank" rel="noopener" style={{color:"#1B4FA8"}}>How to stop your browser clearing it</a></p>
           </div>
+
+          <div style={hd}>Watch the walkthrough</div>
+          <div style={{fontSize:13,color:"#5A6C7E",margin:"0 0 2px"}}>Five short videos, one per step. Jump straight to a question using the list under each one.</div>
+          {HELP_VIDEOS.map(function(v){
+            var open=vidPick===v.n;
+            return (<div key={v.n} style={{borderTop:"1px solid #E3E8F0"}}>
+              <button type="button" onClick={function(){setVidPick(open?0:v.n);}}
+                style={{width:"100%",textAlign:"left",background:"none",border:"none",padding:"10px 0",
+                  cursor:"pointer",fontFamily:"inherit",fontSize:14.5,fontWeight:open?700:500,
+                  color:"#01236D",display:"flex",justifyContent:"space-between",gap:10,alignItems:"center"}}>
+                <span>Step {v.step} &mdash; {v.name}</span>
+                <span style={{display:"flex",gap:10,alignItems:"center"}}>
+                  <span style={{fontSize:12.5,color:"#5A6C7E",fontWeight:500}}>{v.dur}</span>
+                  <span style={{color:"#D0B16F",fontWeight:700}}>{open?"\u2212":"+"}</span>
+                </span>
+              </button>
+              {open&&(<div style={{padding:"0 0 14px"}}>
+                <video ref={helpVideoRef} src={v.src} controls preload="metadata" playsInline
+                  style={{width:"100%",borderRadius:8,background:"#000",display:"block"}}/>
+                <div style={{marginTop:9,display:"flex",flexWrap:"wrap",gap:6}}>
+                  {v.chapters.map(function(c){
+                    return (<button key={c.t} type="button"
+                      onClick={function(){ var el=helpVideoRef.current; if(!el)return;
+                        el.currentTime=c.t; var pr=el.play(); if(pr&&pr.catch)pr.catch(function(){}); }}
+                      style={{fontFamily:"inherit",fontSize:12.5,padding:"5px 9px",borderRadius:5,
+                        border:"1px solid #E8D6AC",background:"#FBF6EA",color:"#01236D",cursor:"pointer",
+                        textAlign:"left"}}>
+                      <span style={{color:"#5A6C7E",marginRight:6}}>{Math.floor(c.t/60)+":"+String(c.t%60).padStart(2,"0")}</span>
+                      {c.l}
+                    </button>);
+                  })}
+                </div>
+              </div>)}
+            </div>);
+          })}
 
           {HELP_GROUPS.map(function(g){
             return (<div key={g.s}>
