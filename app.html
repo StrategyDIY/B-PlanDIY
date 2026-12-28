@@ -2247,6 +2247,27 @@ function App(){
   // Which walkthrough is open in the Help centre, and the element to seek on.
   var vidPickState=useState(0);var vidPick=vidPickState[0];var setVidPick=vidPickState[1];
   var helpVideoRef=useRef(null);
+  var vidSeekState=useState(0);var vidSeek=vidSeekState[0];var setVidSeek=vidSeekState[1];
+  // The offer of a walkthrough at the top of a step. Dismissed per step and
+  // remembered, because a bar that cannot be got rid of stops being read.
+  var barHideState=useState(function(){
+    try{ return JSON.parse(localStorage.getItem("bpd_vidbar_hidden")||"{}"); }catch(e){ return {}; }
+  });
+  var barHide=barHideState[0];var setBarHide=barHideState[1];
+  function hideBar(n){
+    var next=Object.assign({},barHide); next[n]=1;
+    setBarHide(next);
+    try{ localStorage.setItem("bpd_vidbar_hidden",JSON.stringify(next)); }catch(e){}
+  }
+  // Open the Help centre on a given chapter. If that video is already on
+  // screen the element can be seeked at once; otherwise the seek is held
+  // until the new element reports its duration.
+  function openHelpAt(n,t){
+    var el=helpVideoRef.current;
+    if(vidPick===n&&el){ el.currentTime=t; var pr=el.play(); if(pr&&pr.catch)pr.catch(function(){}); }
+    else { setVidSeek(t); setVidPick(n); }
+    setShowHelp(true);
+  }
   // The one-time explanation of where the plan lives. Shown after they have
   // typed something real, never on arrival: before anyone has invested
   // anything there is nothing to protect and no reason to read it. The
@@ -8236,6 +8257,19 @@ function App(){
   // This says help exists at all, before anyone is stuck.
   // The five walkthroughs. Chapter times are measured from the finished files,
   // not estimated, so a jump-in link lands on the first word of its chapter.
+  // Which walkthrough chapter answers each note. Three of them live in the
+  // Step 1 video rather than their own step's: the app asks about the problem
+  // or gap, the position statement and intellectual property in Business
+  // Details, even though the notes are grouped by where they are explained.
+  var HELP_JUMP = {
+    problemGap:[1,32], positionStatement:[1,57], ip:[1,88],
+    targetCustomer:[2,28], marketOpportunity:[2,56], competitors:[2,88], competitiveAdvantage:[2,119],
+    vision:[3,23], values:[3,52], swot:[3,93], goals:[3,122],
+    goalSales:[4,21], goalExpenses:[4,56],
+    debtors:[5,65], creditors:[5,80], assets:[5,101], depreciation:[5,116],
+    drawings:[5,149], expenses:[5,217]
+  };
+
   var HELP_VIDEOS = [
     {n:1, step:"1", name:"Business Details", dur:"1:51", src:"help/help-step1.mp4", chapters:[{t:0,l:"Where your plan lives"},{t:32,l:"The problem or gap"},{t:57,l:"Position statement"},{t:88,l:"Intellectual property"}]},
     {n:2, step:"2", name:"Market & Customers", dur:"2:31", src:"help/help-step2.mp4", chapters:[{t:0,l:"What this step is for"},{t:28,l:"Target customer"},{t:56,l:"Target market opportunity"},{t:88,l:"Competitors"},{t:119,l:"Competitive advantage"}]},
@@ -8260,6 +8294,27 @@ function App(){
           whiteSpace:"nowrap",marginRight:10}}>
         {AndiSvg(17)}Help
       </button>
+    );
+  }
+
+  // Door two: the tour before you start, offered once per step and then gone.
+  function StepVideoBar(n){
+    if(barHide[n])return null;
+    var v=HELP_VIDEOS.filter(function(x){return x.n===n;})[0];
+    if(!v)return null;
+    return (
+      <div style={{display:"flex",alignItems:"center",gap:10,background:"#FBF6EA",
+        border:"1px solid #E8D6AC",borderRadius:9,padding:"9px 12px",marginBottom:18,flexWrap:"wrap"}}>
+        <span style={{fontSize:13,color:"#29384A"}}>New to this step?</span>
+        <button type="button" onClick={function(){openHelpAt(n,0);}}
+          style={{fontFamily:"inherit",fontSize:13,fontWeight:700,color:"#01236D",background:"none",
+            border:"none",padding:0,cursor:"pointer",textDecoration:"underline"}}>
+          Watch the {v.dur} walkthrough
+        </button>
+        <button type="button" onClick={function(){hideBar(n);}} aria-label="Hide this"
+          style={{marginLeft:"auto",fontFamily:"inherit",fontSize:16,lineHeight:1,color:"#5A6C7E",
+            background:"none",border:"none",cursor:"pointer",padding:"0 2px"}}>&times;</button>
+      </div>
     );
   }
 
@@ -8311,6 +8366,8 @@ function App(){
               </button>
               {open&&(<div style={{padding:"0 0 14px"}}>
                 <video ref={helpVideoRef} src={v.src} controls preload="metadata" playsInline
+                  onLoadedMetadata={function(e){ if(vidSeek){ e.target.currentTime=vidSeek; setVidSeek(0);
+                    var pr=e.target.play(); if(pr&&pr.catch)pr.catch(function(){}); } }}
                   style={{width:"100%",borderRadius:8,background:"#000",display:"block"}}/>
                 <div style={{marginTop:9,display:"flex",flexWrap:"wrap",gap:6}}>
                   {v.chapters.map(function(c){
@@ -8402,9 +8459,17 @@ function App(){
           boxShadow:"0 3px 13px rgba(1,35,109,0.06)"}}>
           {h.p.map(function(txt,i){return <p key={i} style={{margin:i?"8px 0 0":0}}>{txt}</p>;})}
           {h.eg&&<p style={{margin:"9px 0 0",fontSize:13,color:"#5A6C7E",borderLeft:"2px solid #D0B16F",paddingLeft:10}}>{h.eg}</p>}
-          <button type="button" onClick={function(){setHelpOpen("");}}
-            style={{marginTop:9,background:"none",border:"none",padding:0,cursor:"pointer",
-              fontFamily:"inherit",fontSize:12.5,color:"#5A6C7E",textDecoration:"underline"}}>Close</button>
+          <div style={{marginTop:9,display:"flex",gap:14,alignItems:"center",flexWrap:"wrap"}}>
+            {HELP_JUMP[id]&&(<button type="button"
+              onClick={function(){ openHelpAt(HELP_JUMP[id][0],HELP_JUMP[id][1]); }}
+              style={{background:"none",border:"none",padding:0,cursor:"pointer",fontFamily:"inherit",
+                fontSize:12.5,fontWeight:700,color:"#1B4FA8",textDecoration:"underline"}}>
+              Watch this bit ({Math.floor(HELP_JUMP[id][1]/60)+":"+String(HELP_JUMP[id][1]%60).padStart(2,"0")})
+            </button>)}
+            <button type="button" onClick={function(){setHelpOpen("");}}
+              style={{background:"none",border:"none",padding:0,cursor:"pointer",
+                fontFamily:"inherit",fontSize:12.5,color:"#5A6C7E",textDecoration:"underline"}}>Close</button>
+          </div>
         </div>
       </div>
     );
@@ -10136,7 +10201,8 @@ function App(){
             {ExpenseStack()}
                         </>)}
             {fw("depn")&&(<>
-            <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Depreciation and interest</div>
+            <div style={{fontSize:13,fontWeight:500,color:"#01236D",marginBottom:4,display:"block"}}>Depreciation and interest{Andi("depreciation")}</div>
+            {AndiSays("depreciation")}
             <span style={{fontSize:13,color:"#29384A",marginBottom:10,display:"block",lineHeight:1.5}}>
               Neither is money leaving the bank in the month it is charged, so the forecast
               treats them apart from your other costs. Leave them blank if they do not apply.
@@ -10603,6 +10669,7 @@ function App(){
         <div style={{fontSize:11,fontWeight:700,color:"#5A6C7E",letterSpacing:"0.09em",textTransform:"uppercase",marginBottom:8}}>{currentStep.label}</div>
         <div style={{fontSize:26,fontWeight:800,color:"#01236D",marginBottom:10,lineHeight:1.2,letterSpacing:"-0.01em"}}>{currentStep.title}<div style={{width:56,height:3,background:"#D0B16F",borderRadius:2,marginTop:9}}/></div>
         <div style={{fontSize:15,color:"#5A6C7E",marginBottom:26,lineHeight:1.6}}>{currentStep.desc}</div>
+        {StepVideoBar(step+1)}
         {/* Steps 1-4: where you are inside the step, and the way through it.
             Step 5 renders its own, because its flow branches. */}
         {guided()&&swCount()>0&&(
