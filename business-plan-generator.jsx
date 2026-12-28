@@ -137,6 +137,27 @@ function fmt2(n){
 //
 // Thousands separators and currency symbols are dropped, so "$5,000" and
 // "5,000" both read as 5000 rather than 0 and 5.
+// Every AI reply here lands in a plain textarea and then flows on into the Word
+// and Excel exports and the printed plan, none of which render markdown. Models
+// return headings, **bold** and bullets whatever the prompt says, so the markup
+// comes off once, on arrival, rather than being fought with prompt wording at
+// thirteen call sites. Prose is left exactly as written: a price range, a lone
+// trailing asterisk and an existing "- " bullet all pass through untouched.
+function aiText(data){
+  var t=((data&&data.content)||[]).map(function(x){return x.text||"";}).join("");
+  t=t.replace(/```[a-z]*\n?/gi,"");                      // fenced code
+  t=t.replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm,"");            // headings
+  t=t.replace(/^[ \t]{0,3}(?:[-*][ \t]*){3,}$/gm,"");     // horizontal rules
+  t=t.replace(/\*\*\*(\S[^*]*?\S|\S)\*\*\*/g,"$1");       // bold italic
+  t=t.replace(/\*\*(\S[^*]*?\S|\S)\*\*/g,"$1");           // bold
+  t=t.replace(/^[ \t]{0,3}\*[ \t]+/gm,"- ");              // * bullets become -
+  t=t.replace(/\*(\S[^*\n]*?\S|\S)\*/g,"$1");             // italic
+  t=t.replace(/`([^`\n]+)`/g,"$1");                       // inline code
+  t=t.replace(/\[([^\]\n]+)\]\([^)\n]*\)/g,"$1");         // links
+  t=t.replace(/\n{3,}/g,"\n\n");
+  return t.trim();
+}
+
 function cleanNum(str){
   var t=String(str==null?"":str).trim();
   var neg=/^-/.test(t);
@@ -1094,7 +1115,7 @@ function explainCell(r,k,money){
 // Profit and the bank movement are different numbers and people assume one
 // is wrong; naming the gap and what makes it up settles that before they
 // start reading rows.
-function profitToCashLine(rows){
+function profitToCashLine(rows,brief){
   if(!rows||!rows.length)return null;
   var sum=function(k){return rows.reduce(function(a,r){return a+(r[k]||0);},0);};
   var profit=sum("netProfit");
@@ -1113,8 +1134,12 @@ function profitToCashLine(rows){
   if(Math.abs(other)>=1)bits.push(fmt(Math.abs(other))+(other<0?" out through loans, assets and tax":" in through loans, assets and tax"));
   if(!bits.length)return null;
   var last=bits.pop();
-  return "Profit for the year is "+fmt(profit)+", but the bank "+(cash<0?"falls":"rises")+" by "+
-    fmt(Math.abs(cash))+". The difference is "+(bits.length?bits.join(", ")+" and "+last:last)+".";
+  var head="Profit for the year is "+fmt(profit)+", but the bank "+(cash<0?"falls":"rises")+" by "+fmt(Math.abs(cash))+".";
+  // Two lengths for two places. Above the table the rows themselves are the
+  // explanation, so the line only has to point at them; under the chart there
+  // is room, and accounting for the gap is the chart's whole subject.
+  if(brief)return head+" The rows below account for the difference.";
+  return head+" The difference is "+(bits.length?bits.join(", ")+" and "+last:last)+".";
 }
 
 function CfTable({rows}){
@@ -1230,6 +1255,14 @@ function CfTable({rows}){
                   ?"Profit to Cash (starting from Net Profit, before income tax)"
                   :"Profit to Cash"}
               </td></tr>
+              {/* An interaction nobody can see is an interaction nobody uses.
+                  The underlined figures below are clickable; this is the line
+                  that says so, because a cursor change and a tooltip are not
+                  discoverable on a table full of numbers. */}
+              <tr><td colSpan={rows.length+2} style={{padding:"7px 8px 9px",fontSize:12.5,
+                color:"#5A6C7E",borderBottom:"1px solid #FCFCFA"}}>
+                Click any underlined figure to see how it was worked out.
+              </td></tr>
               {recon.map(function(x){
                 var open=!!(pick&&pick.k===x.k);
                 var lines=open?explainCell(rows[pick.i],x.k,fmt):null;
@@ -1243,7 +1276,9 @@ function CfTable({rows}){
                         onClick={function(){setPick(on?null:{k:x.k,i:ri});}}
                         onKeyDown={function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();setPick(on?null:{k:x.k,i:ri});}}}
                         style={Object.assign({},td,{cursor:"pointer",background:on?"#FBF6EA":undefined,
-                          boxShadow:on?"inset 0 0 0 1.5px #D0B16F":undefined})}>{fmt(r[x.k]||0)}</td>;
+                          boxShadow:on?"inset 0 0 0 1.5px #D0B16F":undefined,
+                          textDecoration:"underline",textDecorationStyle:"dotted",
+                          textDecorationColor:"#D0B16F",textUnderlineOffset:3})}>{fmt(r[x.k]||0)}</td>;
                     })}
                     <td style={Object.assign({},tot,totB)}>{fmt(totals(x.k))}</td>
                   </tr>
@@ -1335,11 +1370,10 @@ function CfTable({rows}){
   );
   // The sentence sits above the table rather than inside it, so it does not
   // scroll sideways with the months.
-  var p2c=profitToCashLine(rows);
+  var p2c=profitToCashLine(rows,true);
   if(!p2c)return cftable;
   return (<>
-    <div style={{fontSize:14,lineHeight:1.6,color:"#29384A",background:"#EAF0F9",
-      border:"1px solid #CFE0F2",borderRadius:8,padding:"11px 14px",marginBottom:10,maxWidth:900}}>{p2c}</div>
+    <div style={{fontSize:13,lineHeight:1.5,color:"#5A6C7E",margin:"0 0 8px"}}>{p2c}</div>
     {cftable}
   </>);
 }
@@ -1445,7 +1479,7 @@ function CfCharts({rows,expCatsData}){
       </ResponsiveContainer>
       {wfShow&&(<>
         <div style={{fontSize:13,fontWeight:600,color:"#5A6C7E",margin:"20px 0 2px",textTransform:"uppercase",letterSpacing:"0.05em"}}>From Profit to Cash</div>
-        <div style={{fontSize:12,color:"#5A6C7E",margin:"0 0 8px"}}>Why the year&rsquo;s profit and the year&rsquo;s bank movement are different numbers.</div>
+        <div style={{fontSize:12.5,color:"#5A6C7E",margin:"0 0 10px",lineHeight:1.55,maxWidth:820}}>{profitToCashLine(rows)}</div>
         <ResponsiveContainer width="100%" height={230}>
           <BarChart data={wfData} margin={{top:4,right:8,left:8,bottom:0}}>
             <CartesianGrid strokeDasharray="3 3" stroke="#FCFCFA"/>
@@ -3098,7 +3132,7 @@ export default function App(){
       prompt+=revisionNote(mode,goals.filter(Boolean).join("\n"),note);
       prompt+=AI_WRITE_RULES;
       var data=await aiFetch({max_tokens:700,messages:[{role:"user",content:prompt}]});
-      var text=data.content.map(function(x){return x.text||"";}).join("").trim();
+      var text=aiText(data);
       var lines=text.split("\n").filter(function(l){return l.trim();}).slice(0,5);
       var newGoals=goals.map(function(g,i){return g||(lines[i]||"");});
       setGoalsAndSave(newGoals);
@@ -3115,7 +3149,7 @@ export default function App(){
     try{
       prompt+=AI_WRITE_RULES;
       var data=await aiFetch({max_tokens:900,messages:[{role:"user",content:prompt}]});
-      var text=data.content.map(function(x){return x.text||"";}).join("").trim();
+      var text=aiText(data);
       var sMatch=text.match(/Strengths:\s*(.+)/i);
       var wMatch=text.match(/Weaknesses:\s*(.+)/i);
       var oMatch=text.match(/Opportunities:\s*(.+)/i);
@@ -3307,7 +3341,7 @@ export default function App(){
     try{
       prompt+=AI_FIGURE_RULES;
       var data=await aiFetch({max_tokens:400,messages:[{role:"user",content:prompt}]});
-      if(data.content)setBkText(data.content.map(function(x){return x.text||"";}).join("").trim());
+      if(data.content)setBkText(aiText(data));
     }catch(e){ setBkText("Could not get suggestions just now. Please try again."); }
     setBkLoading(false);
   }
@@ -3521,7 +3555,7 @@ export default function App(){
       // a sentence count. It caps runaway output; it does not spend anything
       // a shorter answer would not.
       var data=await aiFetch({max_tokens:900,messages:[{role:"user",content:prompt}]},"marketSize");
-      var text=data.content.map(function(x){return x.text||"";}).join("").trim();
+      var text=aiText(data);
       fdRef.current.marketSize=text;
       saveToStorage();
       setMsVersion(function(v){return v+1;});
@@ -3553,7 +3587,7 @@ export default function App(){
     try{
       prompt+=AI_WRITE_RULES;
       var data=await aiFetch({max_tokens:600,messages:[{role:"user",content:prompt}]},"targetCust");
-      var text=data.content.map(function(x){return x.text||"";}).join("").trim();
+      var text=aiText(data);
       fdRef.current.targetCust=text;
       saveToStorage();
       setTcVersion(function(v){return v+1;});
@@ -3593,7 +3627,7 @@ export default function App(){
     try{
       prompt+=AI_WRITE_RULES;
       var data=await aiFetch({max_tokens:500,messages:[{role:"user",content:prompt}]});
-      var text=data.content.map(function(x){return x.text||"";}).join("").trim();
+      var text=aiText(data);
       fdRef.current.vision=text;
       saveToStorage();
       setVisVersion(function(v){return v+1;});
@@ -3625,7 +3659,7 @@ export default function App(){
     try{
       prompt+=AI_WRITE_RULES;
       var data=await aiFetch({max_tokens:500,messages:[{role:"user",content:prompt}]});
-      var text=data.content.map(function(x){return x.text||"";}).join("").trim();
+      var text=aiText(data);
       fdRef.current.values=text;
       saveToStorage();
       setValVersion(function(v){return v+1;});
@@ -3660,7 +3694,7 @@ export default function App(){
     try{
       prompt+=AI_WRITE_RULES;
       var data=await aiFetch({max_tokens:600,messages:[{role:"user",content:prompt}]});
-      var text=data.content.map(function(x){return x.text||"";}).join("").trim();
+      var text=aiText(data);
       fdRef.current.advantage=text;
       saveToStorage();
       setAdvVersion(function(v){return v+1;});
@@ -3696,7 +3730,7 @@ export default function App(){
     try{
       prompt+=AI_WRITE_RULES;
       var data=await aiFetch({max_tokens:700,messages:[{role:"user",content:prompt}]});
-      var text=data.content.map(function(x){return x.text||"";}).join("").trim();
+      var text=aiText(data);
       fdRef.current.competitors=text;
       saveToStorage();
       setCompVersion(function(v){return v+1;});
@@ -3715,7 +3749,7 @@ export default function App(){
     try{
       prompt+=AI_WRITE_RULES;
       var data=await aiFetch({max_tokens:700,messages:[{role:"user",content:prompt}]});
-      var text=data.content.map(function(x){return x.text||"";}).join("").trim();
+      var text=aiText(data);
       fdRef.current.compStrWeakness=text;
       saveToStorage();
       setCompSwVersion(function(v){return v+1;});
@@ -3731,7 +3765,7 @@ export default function App(){
     try{
       prompt+=AI_WRITE_RULES;
       var data=await aiFetch({max_tokens:600,messages:[{role:"user",content:prompt}]});
-      var text=data.content.map(function(x){return x.text||"";}).join("").trim();
+      var text=aiText(data);
       var howMatch=text.match(/How:\s*([\s\S]+?)(?:\nResources:|$)/);
       var resMatch=text.match(/Resources:\s*([\s\S]+?)$/);
       if(howMatch)fdRef.current["goalHow"+(i+1)]=howMatch[1].trim();
@@ -6069,7 +6103,7 @@ export default function App(){
     try{
       var data=await aiFetch({max_tokens:900,messages:[{role:"user",content:prompt}]});
       if(data.content){
-        var out=data.content.map(function(x){return x.text||"";}).join("").trim();
+        var out=aiText(data);
         if(out){ fdRef.current[id]=out; saveToStorage(); bumpVoice(id); }
       }
     }catch(e){}
@@ -6239,7 +6273,7 @@ export default function App(){
       AI_NO_MARKDOWN;
     try{
       var data=await aiFetch({max_tokens:900,messages:[{role:"user",content:prompt}]});
-      var text=(data.content||[]).map(function(x){return x.text||"";}).join("").trim();
+      var text=aiText(data);
       setHcText(text);
       track("health_check_run",{});
       fdRef.current._healthCheck=text;
@@ -7820,8 +7854,8 @@ export default function App(){
       eg:"For coffee lovers at markets and events who want a barista coffee, Rolling Beans is a mobile espresso cart that brings cafe quality straight to them."},
     values:{t:"a value",n:"Values",
       p:["The handful of things you will not trade away when it gets hard. Three or four, no more.",
-         "Useful values rule something out. If the opposite would be absurd for anyone to claim, it is not telling a reader anything."],
-      eg:"Mobility - the cart moves to where the gap is, rather than waiting for people to come to us."},
+         "A real value costs you something. If it rules nothing out and costs nothing to keep, it is not telling a reader anything."],
+      eg:"We do not cancel - if the market is on, the cart is there, even on a wet Saturday for eight customers."},
     goals:{t:"a goal",n:"Goals",
       p:["Three to six things you will actually do in the next year, each with a number and a date on it.",
          "Grow sales is a wish. Secure a regular Saturday site by March is a goal - you will know on the day whether you did it."]},
@@ -8771,7 +8805,12 @@ export default function App(){
               onClick={function(){downloadCashflowExcel();}}>Download Excel (.xlsx)</button>
           )}
           </div>
-          {s5key==="cashflow"&&NotABackupNote()}
+          {/* The note lives on the Summary screen, directly beneath the Word
+              and Excel buttons it is about. Here it was a page-level banner
+              above someone's forecast, shown on every visit whether or not
+              they intended to download anything - and with the profit-to-cash
+              sentence added below the strip, the tab had three blocks of
+              explanation stacked before any figures. */}
           {s5key==="inputs"&&(<>
             {/* Guided mode: where you are, what is left, and how to get out of it. */}
           {finMode==="guided"&&(
